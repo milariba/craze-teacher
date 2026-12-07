@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>发疯的老师：按时下班 — 16-bit 像素双截龙</title>
+  </head>
+  <body>
+    <div id="app">
+      <div class="arcade-shell">
+        <div class="arcade-topbar">
+          <div class="brand">
+            <span class="dot"></span>
+            <span class="title">发疯的老师：按时下班</span>
+            <span class="badge">16-BIT ARCADE</span>
+          </div>
+          <div class="controls-bar">
+            <button id="btn-endless" class="pixel-btn" title="直接进入 05:30 早操无尽模式">🌅 05:30早操</button>
+            <button id="btn-audio" class="pixel-btn" title="开关音效 (M)">🔊 音效: 开</button>
+            <button id="btn-touch" class="pixel-btn" title="切换触屏虚拟手柄">🎮 触屏键: 关</button>
+            <button id="btn-help" class="pixel-btn" title="查看操作说明">❔ 操作</button>
+          </div>
+        </div>
+
+        <div class="screen-wrap">
+          <canvas id="game-canvas" width="480" height="270"></canvas>
+          <div class="crt-scanlines" aria-hidden="true"></div>
+        </div>
+
+        <div id="touch-controls" class="touch-controls hidden" aria-label="虚拟手柄">
+          <div class="dpad">
+            <button class="t-btn d-up" data-key="up">▲</button>
+            <button class="t-btn d-left" data-key="left">◀</button>
+            <button class="t-btn d-right" data-key="right">▶</button>
+            <button class="t-btn d-down" data-key="down">▼</button>
+          </div>
+          <div class="action-pad">
+            <button class="t-btn act-wheel" data-key="wheel">轮盘<small>Q</small></button>
+            <button class="t-btn act-finisher" data-key="finisher">终结<small>L</small></button>
+            <button class="t-btn act-jump" data-key="jump">跳<small>Space</small></button>
+            <button class="t-btn act-punch" data-key="punch">拳<small>J</small></button>
+            <button class="t-btn act-kick" data-key="kick">踢<small>K</small></button>
+            <button class="t-btn act-dash" data-key="dash">闪避<small>Shift</small></button>
+          </div>
+        </div>
+
+        <div id="help-bar" class="help-bar">
+          <span><b>WASD / 方向键</b> 移动</span>
+          <span><b>J / Z</b> 三连拳 / 抓取膝击</span>
+          <span><b>K / X</b> 重踢 / 过肩摔</span>
+          <span><b>Space</b> 跳 / 飞踢</span>
+          <span><b>Shift</b> 冲刺闪避</span>
+          <span><b>L / C</b> 专属终结技</span>
+          <span><b>Q / Tab</b> 武器轮盘(慢动作)</span>
+          <span><b>P</b> 暂停</span>
+        </div>
+      </div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,233 @@
+* {
+  box-sizing: border-box;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  background: radial-gradient(circle at 50% 25%, #2b1d2e 0%, #120d17 65%, #09060c 100%);
+  color: #f7ebd4;
+  font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", monospace;
+  overflow: hidden;
+}
+
+#app {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px;
+}
+
+.arcade-shell {
+  width: 100%;
+  max-width: 1120px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: center;
+}
+
+.arcade-topbar {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 12px;
+  background: rgba(24, 16, 30, 0.9);
+  border: 2px solid #593b47;
+  box-shadow: 0 4px 0 #09060c;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.brand .dot {
+  width: 10px;
+  height: 10px;
+  background: #ffba3b;
+  box-shadow: 0 0 8px #ff8a2b;
+}
+
+.brand .title {
+  font-weight: 800;
+  font-size: 15px;
+  letter-spacing: 1px;
+  color: #ffe7b8;
+}
+
+.brand .badge {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 6px;
+  background: #d6453a;
+  color: #fff6e5;
+  border: 1px solid #ff9d76;
+}
+
+.controls-bar {
+  display: flex;
+  gap: 6px;
+}
+
+.pixel-btn {
+  background: #332238;
+  color: #ffecc7;
+  border: 2px solid #755066;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 2px 0 #140c18;
+  transition: transform 0.06s, background 0.1s;
+}
+
+.pixel-btn:hover {
+  background: #49314f;
+  border-color: #f4a261;
+}
+
+.pixel-btn:active {
+  transform: translateY(2px);
+  box-shadow: none;
+}
+
+.screen-wrap {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  max-height: calc(100vh - 135px);
+  background: #0e0912;
+  border: 4px solid #4d3242;
+  box-shadow:
+    0 0 0 2px #1c101e,
+    0 14px 40px rgba(0, 0, 0, 0.65),
+    0 0 28px rgba(255, 146, 72, 0.18);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+#game-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  background: #1a111f;
+}
+
+.crt-scanlines {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0) 0px,
+    rgba(0, 0, 0, 0) 2px,
+    rgba(0, 0, 0, 0.06) 3px,
+    rgba(0, 0, 0, 0.06) 4px
+  );
+  opacity: 0.22;
+}
+
+.help-bar {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 14px;
+  padding: 6px 12px;
+  font-size: 12px;
+  color: #cbb9c9;
+  background: rgba(20, 13, 25, 0.85);
+  border: 2px solid #3c2738;
+}
+
+.help-bar.hidden {
+  display: none;
+}
+
+.help-bar b {
+  color: #ffd166;
+  font-weight: 800;
+  margin-right: 3px;
+}
+
+.touch-controls {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 6px 8px;
+  gap: 12px;
+}
+
+.touch-controls.hidden {
+  display: none;
+}
+
+.dpad {
+  display: grid;
+  grid-template-columns: repeat(3, 44px);
+  grid-template-rows: repeat(3, 44px);
+  gap: 4px;
+}
+
+.d-up { grid-column: 2; grid-row: 1; }
+.d-left { grid-column: 1; grid-row: 2; }
+.d-right { grid-column: 3; grid-row: 2; }
+.d-down { grid-column: 2; grid-row: 3; }
+
+.action-pad {
+  display: grid;
+  grid-template-columns: repeat(3, 62px);
+  grid-template-rows: repeat(2, 46px);
+  gap: 6px;
+}
+
+.t-btn {
+  background: rgba(54, 34, 58, 0.92);
+  color: #fff2d6;
+  border: 2px solid #966b81;
+  border-radius: 6px;
+  font-weight: 800;
+  font-size: 13px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.t-btn small {
+  font-size: 9px;
+  color: #ffd166;
+}
+
+.t-btn.active,
+.t-btn:active {
+  background: #d6453a;
+  border-color: #ffd166;
+  transform: scale(0.95);
+}
+
+.act-finisher {
+  background: rgba(168, 42, 42, 0.92);
+  border-color: #ff9d5c;
+}
+
+.act-wheel {
+  background: rgba(45, 76, 122, 0.92);
+  border-color: #7cc4fa;
+}

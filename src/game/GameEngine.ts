@@ -1,4 +1,4 @@
-import { LOGICAL_HEIGHT, LOGICAL_WIDTH, Z_HIT_TOLERANCE } from './constants';
+import { LOGICAL_HEIGHT, LOGICAL_WIDTH, WEAPONS, Z_HIT_TOLERANCE } from './constants';
 import { GameMode, PlayStyle, Projectile } from './types';
 import { SoundEngine } from '../audio/SoundEngine';
 import { CombatSystem } from '../combat/CombatSystem';
@@ -45,7 +45,14 @@ export class GameEngine {
   private accumulator = 0;
   private readonly fixedDt = 1 / 60;
 
-  constructor(private canvas: HTMLCanvasElement, onMuteSync?: (muted: boolean) => void) {
+  private onMobileUiSync?: (state: { finisherReady: boolean; weaponLabel: string; paused: boolean }) => void;
+
+  constructor(
+    private canvas: HTMLCanvasElement,
+    onMuteSync?: (muted: boolean) => void,
+    onMobileUiSync?: (state: { finisherReady: boolean; weaponLabel: string; paused: boolean }) => void,
+  ) {
+    this.onMobileUiSync = onMobileUiSync;
     this.canvas.width = LOGICAL_WIDTH * this.renderScale;
     this.canvas.height = LOGICAL_HEIGHT * this.renderScale;
     const displayCtx = this.canvas.getContext('2d');
@@ -76,15 +83,29 @@ export class GameEngine {
       onMuteSync?.(this.sound.muted);
     });
 
-    // Clicking canvas starts/switches mode cleanly
+    // Clicking/tapping canvas starts/switches mode or selects Weapon Wheel slices!
     this.canvas.addEventListener('pointerdown', (e) => {
       this.sound.unlock();
       const rect = this.canvas.getBoundingClientRect();
       const normY = (e.clientY - rect.top) / Math.max(1, rect.height);
       const normX = (e.clientX - rect.left) / Math.max(1, rect.width);
+      const logicalX = normX * LOGICAL_WIDTH;
+      const logicalY = normY * LOGICAL_HEIGHT;
+
+      if (this.mode === 'playing' && this.wheel.isOpen) {
+        this.wheel.handlePointerTap(logicalX, logicalY, this.player, () => {
+          this.sound.playWheelToggle(false);
+        });
+        return;
+      }
+
+      if (this.mode === 'paused') {
+        this.mode = 'playing';
+        return;
+      }
 
       if (this.mode === 'title') {
-        if (normY > 0.72 && normX > 0.5) {
+        if (normY > 0.68 && normX > 0.5) {
           this.startEndlessMode();
         } else {
           this.startNewGame();
@@ -167,6 +188,14 @@ export class GameEngine {
   public returnToTitle(): void {
     this.mode = 'title';
     this.sound.playBgm('none');
+  }
+
+  public togglePause(): void {
+    if (this.mode === 'playing') {
+      this.mode = 'paused';
+    } else if (this.mode === 'paused') {
+      this.mode = 'playing';
+    }
   }
 
   public reviveCurrentWave(): void {
@@ -395,6 +424,16 @@ export class GameEngine {
       this.stage.update(dt, this.player, this.enemies, this.stageCallbacks());
     }
     this.particles.update(dt);
+
+    // Sync mobile touch button indicators (Finisher golden glow + equipped weapon label)
+    if (this.onMobileUiSync) {
+      const hasReadyBoss = this.enemies.some((e) => e.isFinisherReady());
+      this.onMobileUiSync({
+        finisherReady: hasReadyBoss || this.player.rage >= this.player.maxRage,
+        weaponLabel: WEAPONS[this.player.weapon].shortName,
+        paused: false,
+      });
+    }
   }
 
   private combatEvents() {

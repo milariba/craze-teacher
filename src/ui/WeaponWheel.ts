@@ -11,13 +11,74 @@ export class WeaponWheel {
   public isOpen = false;
   public hoveredIndex = 0;
   private prevWheelKey = false;
+  private openedByTouch = false;
   private navCooldown = 0;
 
   public reset(): void {
     this.isOpen = false;
     this.hoveredIndex = 0;
     this.prevWheelKey = false;
+    this.openedByTouch = false;
     this.navCooldown = 0;
+  }
+
+  public toggleTouchWheel(player: Player, onToggleSound: (open: boolean) => void): void {
+    if (this.isOpen) {
+      const chosen = WEAPON_ORDER[this.hoveredIndex];
+      if (chosen && player.unlockedWeapons.has(chosen)) {
+        player.weapon = chosen;
+      }
+      this.isOpen = false;
+      this.openedByTouch = false;
+      onToggleSound(false);
+    } else {
+      this.isOpen = true;
+      this.openedByTouch = true;
+      this.hoveredIndex = WEAPON_ORDER.indexOf(player.weapon);
+      onToggleSound(true);
+    }
+  }
+
+  /**
+   * Lets mobile/mouse players tap directly on a wheel slice to equip that weapon!
+   */
+  public handlePointerTap(
+    logicalX: number,
+    logicalY: number,
+    player: Player,
+    onSelect: (weapon: WeaponId) => void,
+  ): boolean {
+    if (!this.isOpen) return false;
+
+    const cx = LOGICAL_WIDTH / 2;
+    const cy = LOGICAL_HEIGHT / 2;
+    const dx = logicalX - cx;
+    const dy = logicalY - cy;
+    const dist = Math.hypot(dx, dy);
+
+    if (dist < 24 || dist > 86) {
+      // Tapped center or outside -> close wheel
+      this.isOpen = false;
+      this.openedByTouch = false;
+      return true;
+    }
+
+    const count = WEAPON_ORDER.length;
+    const sliceAngle = (Math.PI * 2) / count;
+    // Normalize angle so slice 0 is centered at -PI/2 (top)
+    let angle = Math.atan2(dy, dx) + Math.PI / 2 + sliceAngle / 2;
+    while (angle < 0) angle += Math.PI * 2;
+    const idx = Math.floor(angle / sliceAngle) % count;
+    this.hoveredIndex = idx;
+
+    const chosen = WEAPON_ORDER[idx];
+    if (chosen && player.unlockedWeapons.has(chosen)) {
+      player.weapon = chosen;
+      onSelect(chosen);
+      this.isOpen = false;
+      this.openedByTouch = false;
+    }
+    return true;
   }
 
   public update(
@@ -40,12 +101,19 @@ export class WeaponWheel {
       }
     }
 
-    // Hold or toggle Q/Tab to open GTA wheel
+    // Touch toggle (wheelPressed without keyboard hold)
+    if (input.wheelPressed && !input.wheel) {
+      this.toggleTouchWheel(player, onToggleSound);
+      return;
+    }
+
+    // Hold Q/Tab to open GTA wheel on desktop
     if (input.wheel && !this.prevWheelKey) {
       this.isOpen = true;
+      this.openedByTouch = false;
       this.hoveredIndex = WEAPON_ORDER.indexOf(player.weapon);
       onToggleSound(true);
-    } else if (!input.wheel && this.prevWheelKey && this.isOpen) {
+    } else if (!input.wheel && this.prevWheelKey && this.isOpen && !this.openedByTouch) {
       const chosen = WEAPON_ORDER[this.hoveredIndex];
       if (chosen && player.unlockedWeapons.has(chosen)) {
         player.weapon = chosen;
@@ -145,7 +213,7 @@ export class WeaponWheel {
 
     ctx.fillStyle = '#f0e4f0';
     ctx.font = 'bold 7px "PingFang SC", "Microsoft YaHei", sans-serif';
-    ctx.fillText(unlocked ? '松开Q装备' : '击败头目解锁', cx, cy + 11);
+    ctx.fillText(unlocked ? '点击扇区装备' : '击败头目解锁', cx, cy + 11);
 
     // Bottom detail caption
     if (unlocked) {

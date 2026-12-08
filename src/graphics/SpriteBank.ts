@@ -2,7 +2,6 @@ import { EnemyKind, PickupKind, WeaponId } from '../game/types';
 import {
   BakedSprite,
   bakeSprite,
-  pxArcSmear,
   pxCapsule,
   pxCircle,
   pxDot,
@@ -571,49 +570,6 @@ function drawTeacherFrame(ctx: CanvasRenderingContext2D, pose: PlayerPose): void
 }
 
 /**
- * Un-outlined translucent arcade wind streaks & motion wisps drawn AFTER the 1px character outline!
- */
-function drawTeacherVfx(ctx: CanvasRenderingContext2D, pose: PlayerPose): void {
-  const cx = 48;
-  const baseY = 100;
-
-  ctx.save();
-  if (pose === 'kick') {
-    // Sleek, razor-thin translucent white/gold kick wind trail (no black outline!)
-    ctx.globalAlpha = 0.72;
-    pxArcSmear(ctx, cx + 6, baseY - 38, 37, 34, -58, 12, '#ffffff');
-    ctx.globalAlpha = 0.42;
-    pxArcSmear(ctx, cx + 6, baseY - 38, 33, 30, -48, 6, '#ffe599');
-    // Subtle crisp speed-lines trailing the sneaker
-    ctx.globalAlpha = 0.65;
-    pxRect(ctx, cx + 22, baseY - 66, 8, 1, '#ffffff');
-    pxRect(ctx, cx + 28, baseY - 62, 6, 1, '#ffe599');
-  } else if (pose === 'jumpKick') {
-    ctx.globalAlpha = 0.7;
-    pxRect(ctx, cx - 24, baseY - 38, 16, 1.5, '#ffffff');
-    pxRect(ctx, cx - 28, baseY - 32, 20, 1.5, '#ffe599');
-    pxRect(ctx, cx - 18, baseY - 26, 12, 1, '#ffffff');
-  } else if (pose === 'punch1') {
-    ctx.globalAlpha = 0.75;
-    pxRect(ctx, cx + 34, baseY - 56, 8, 1.5, '#ffffff');
-    pxRect(ctx, cx + 32, baseY - 52, 10, 1.5, '#ffe599');
-  } else if (pose === 'punch2') {
-    ctx.globalAlpha = 0.75;
-    pxRect(ctx, cx + 38, baseY - 55, 9, 1.5, '#ffffff');
-    pxRect(ctx, cx + 36, baseY - 50, 11, 1.5, '#ffe599');
-  } else if (pose === 'punch3') {
-    ctx.globalAlpha = 0.7;
-    pxArcSmear(ctx, cx + 10, baseY - 52, 31, 28, -108, -22, '#ffffff');
-    ctx.globalAlpha = 0.4;
-    pxArcSmear(ctx, cx + 10, baseY - 52, 27, 25, -96, -28, '#ffd166');
-  } else if (pose === 'swing') {
-    ctx.globalAlpha = 0.55;
-    pxArcSmear(ctx, cx + 12, baseY - 48, 34, 31, -55, 35, '#ffffff');
-  }
-  ctx.restore();
-}
-
-/**
  * 32-bit Hi-Bit 96x112 Enemy & Named Boss Sprites!
  */
 function drawEnemyFrame(
@@ -933,16 +889,7 @@ export class SpriteBank {
     ];
     const map = {} as Record<PlayerPose, BakedSprite>;
     for (const p of poses) {
-      map[p] = bakeSprite(
-        96,
-        112,
-        48,
-        100,
-        (ctx) => drawTeacherFrame(ctx, p),
-        true,
-        2,
-        (ctx) => drawTeacherVfx(ctx, p),
-      );
+      map[p] = bakeSprite(96, 112, 48, 100, (ctx) => drawTeacherFrame(ctx, p), true, 2);
     }
     return map;
   }

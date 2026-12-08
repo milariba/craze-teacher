@@ -332,20 +332,6 @@ function drawTeacherFrame(ctx: CanvasRenderingContext2D, pose: PlayerPose): void
   const tx = cx + leanX;
   hipY = ty + 28;
 
-  // --- COMBAT SMEAR ARCS (behind or sweeping around character!) ---
-  if (pose === 'kick') {
-    pxArcSmear(ctx, tx + 8, hipY - 8, 36, 23, -72, 16, '#ffe066');
-    pxArcSmear(ctx, tx + 8, hipY - 8, 34, 28, -62, 8, '#fff9db');
-  } else if (pose === 'jumpKick') {
-    pxRect(ctx, tx - 22, hipY - 6, 14, 2, '#fff5cc');
-    pxRect(ctx, tx - 26, hipY + 2, 18, 2, '#ffd166');
-  } else if (pose === 'punch3') {
-    pxArcSmear(ctx, tx + 8, ty + 6, 30, 19, -110, -15, '#ffd166');
-    pxArcSmear(ctx, tx + 8, ty + 6, 28, 23, -100, -25, '#ffffff');
-  } else if (pose === 'swing') {
-    pxArcSmear(ctx, tx + 10, ty + 10, 34, 24, -60, 40, '#ffad5a');
-  }
-
   // --- BACK ARM (for depth!) ---
   if (pose === 'kick' || pose === 'punch1' || pose === 'punch2') {
     pxCapsule(ctx, tx - 6, ty + 6, tx - 14, ty + 15, 4, '#68824c');
@@ -547,13 +533,9 @@ function drawTeacherFrame(ctx: CanvasRenderingContext2D, pose: PlayerPose): void
     pxCapsule(ctx, shX, shY, shX + 20, shY, 4.2, '#8da86e');
     pxCapsule(ctx, shX, shY - 2, shX + 18, shY - 2, 1.6, '#b5cf91');
     pxCircle(ctx, shX + 24, shY, 4.8, '#fad2b4');
-    // Punch wind impact burst
-    pxRect(ctx, shX + 30, shY - 5, 3, 10, '#ffe066');
-    pxRect(ctx, shX + 33, shY - 2, 4, 4, '#ffffff');
   } else if (pose === 'punch2') {
     pxCapsule(ctx, shX, shY + 1, shX + 25, shY + 2, 4.4, '#b5cf91');
     pxCircle(ctx, shX + 29, shY + 2, 5.2, '#fad2b4');
-    pxArcSmear(ctx, shX + 14, shY + 2, 22, 16, -30, 30, '#ffe599');
   } else if (pose === 'punch3') {
     // Rising Shoryuken Uppercut!
     pxCapsule(ctx, shX, shY, shX + 6, shY - 12, 4.2, '#b5cf91');
@@ -586,6 +568,49 @@ function drawTeacherFrame(ctx: CanvasRenderingContext2D, pose: PlayerPose): void
     pxCapsule(ctx, elbX, elbY, fistX, fistY, 3.6, '#b5cf91');
     pxCircle(ctx, fistX + 2, fistY, 3.8, '#fad2b4');
   }
+}
+
+/**
+ * Un-outlined translucent arcade wind streaks & motion wisps drawn AFTER the 1px character outline!
+ */
+function drawTeacherVfx(ctx: CanvasRenderingContext2D, pose: PlayerPose): void {
+  const cx = 48;
+  const baseY = 100;
+
+  ctx.save();
+  if (pose === 'kick') {
+    // Sleek, razor-thin translucent white/gold kick wind trail (no black outline!)
+    ctx.globalAlpha = 0.72;
+    pxArcSmear(ctx, cx + 6, baseY - 38, 37, 34, -58, 12, '#ffffff');
+    ctx.globalAlpha = 0.42;
+    pxArcSmear(ctx, cx + 6, baseY - 38, 33, 30, -48, 6, '#ffe599');
+    // Subtle crisp speed-lines trailing the sneaker
+    ctx.globalAlpha = 0.65;
+    pxRect(ctx, cx + 22, baseY - 66, 8, 1, '#ffffff');
+    pxRect(ctx, cx + 28, baseY - 62, 6, 1, '#ffe599');
+  } else if (pose === 'jumpKick') {
+    ctx.globalAlpha = 0.7;
+    pxRect(ctx, cx - 24, baseY - 38, 16, 1.5, '#ffffff');
+    pxRect(ctx, cx - 28, baseY - 32, 20, 1.5, '#ffe599');
+    pxRect(ctx, cx - 18, baseY - 26, 12, 1, '#ffffff');
+  } else if (pose === 'punch1') {
+    ctx.globalAlpha = 0.75;
+    pxRect(ctx, cx + 34, baseY - 56, 8, 1.5, '#ffffff');
+    pxRect(ctx, cx + 32, baseY - 52, 10, 1.5, '#ffe599');
+  } else if (pose === 'punch2') {
+    ctx.globalAlpha = 0.75;
+    pxRect(ctx, cx + 38, baseY - 55, 9, 1.5, '#ffffff');
+    pxRect(ctx, cx + 36, baseY - 50, 11, 1.5, '#ffe599');
+  } else if (pose === 'punch3') {
+    ctx.globalAlpha = 0.7;
+    pxArcSmear(ctx, cx + 10, baseY - 52, 31, 28, -108, -22, '#ffffff');
+    ctx.globalAlpha = 0.4;
+    pxArcSmear(ctx, cx + 10, baseY - 52, 27, 25, -96, -28, '#ffd166');
+  } else if (pose === 'swing') {
+    ctx.globalAlpha = 0.55;
+    pxArcSmear(ctx, cx + 12, baseY - 48, 34, 31, -55, 35, '#ffffff');
+  }
+  ctx.restore();
 }
 
 /**
@@ -813,7 +838,6 @@ function drawEnemyFrame(
   if (pose === 'attack') {
     pxCapsule(ctx, shX, shY, shX + 22, shY + 1, 4.5, pal.top);
     pxCircle(ctx, shX + 26, shY + 1, 5, pal.skin);
-    pxArcSmear(ctx, shX + 12, shY + 1, 22, 16, -35, 35, '#ff758f');
   } else if (pose === 'windup') {
     pxCapsule(ctx, tx - 6, shY, tx - 18, shY - 6, 4.5, pal.topShade);
     pxCircle(ctx, tx - 21, shY - 7, 4.8, pal.skin);
@@ -909,7 +933,16 @@ export class SpriteBank {
     ];
     const map = {} as Record<PlayerPose, BakedSprite>;
     for (const p of poses) {
-      map[p] = bakeSprite(96, 112, 48, 100, (ctx) => drawTeacherFrame(ctx, p), true, 2);
+      map[p] = bakeSprite(
+        96,
+        112,
+        48,
+        100,
+        (ctx) => drawTeacherFrame(ctx, p),
+        true,
+        2,
+        (ctx) => drawTeacherVfx(ctx, p),
+      );
     }
     return map;
   }

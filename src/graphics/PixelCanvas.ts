@@ -245,10 +245,16 @@ export function bakeSprite(
   drawFn: (ctx: CanvasRenderingContext2D) => void,
   withOutline = true,
   density = 1,
+  drawVfxAfterOutline?: (ctx: CanvasRenderingContext2D) => void,
 ): BakedSprite {
   const { canvas, ctx } = createPixelCanvas(w, h);
   drawFn(ctx);
   const finalCanvas = withOutline ? applyPixelOutline(canvas) : canvas;
+  if (drawVfxAfterOutline) {
+    const fctx = finalCanvas.getContext('2d')!;
+    fctx.imageSmoothingEnabled = false;
+    drawVfxAfterOutline(fctx);
+  }
   const flipped = flipCanvasHorizontal(finalCanvas);
   const flash = createWhiteFlash(finalCanvas);
   const flashFlipped = flipCanvasHorizontal(flash);

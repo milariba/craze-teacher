@@ -465,7 +465,7 @@ export class Player {
       case 'victory':
         return 'victory';
       default:
-        return 'idle';
+        return Math.floor(this.animTime * 2.4) % 2 === 0 ? 'idle' : 'idle1';
     }
   }
 
@@ -482,7 +482,13 @@ export class Player {
           : sprA.flipped;
       ctx.save();
       ctx.globalAlpha = Math.max(0.1, a.life * 2.1);
-      ctx.drawImage(imgA, Math.round(a.x - sprA.anchorX), Math.round(a.z - a.y - sprA.anchorY));
+      ctx.drawImage(
+        imgA,
+        Math.round(a.x - sprA.logicalAnchorX),
+        Math.round(a.z - a.y - sprA.logicalAnchorY),
+        sprA.logicalWidth,
+        sprA.logicalHeight,
+      );
       ctx.restore();
     }
 
@@ -518,9 +524,9 @@ export class Player {
           ? spr.canvas
           : spr.flipped;
 
-    const drawX = Math.round(this.x - spr.anchorX);
-    const drawY = Math.round(this.z - this.y - spr.anchorY);
-    ctx.drawImage(img, drawX, drawY);
+    const drawX = Math.round(this.x - spr.logicalAnchorX);
+    const drawY = Math.round(this.z - this.y - spr.logicalAnchorY);
+    ctx.drawImage(img, drawX, drawY, spr.logicalWidth, spr.logicalHeight);
 
     // Render equipped weapon prop in hand during swings / idle when giantPointer!
     if (this.weapon !== 'fists' && (this.state === 'weaponSwing' || this.state === 'finisher' || this.weapon === 'giantPointer')) {

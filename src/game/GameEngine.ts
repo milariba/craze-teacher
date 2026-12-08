@@ -6,6 +6,7 @@ import { ParticleSystem } from '../effects/ParticleSystem';
 import { Enemy } from '../entities/Enemy';
 import { Player } from '../entities/Player';
 import { BackgroundRenderer } from '../graphics/BackgroundRenderer';
+import { PortraitBank } from '../graphics/PortraitBank';
 import { SpriteBank } from '../graphics/SpriteBank';
 import { InputManager } from '../input/InputManager';
 import { HudRenderer } from '../ui/HudRenderer';
@@ -14,11 +15,12 @@ import { EndlessManager } from '../world/EndlessManager';
 import { StageManager } from '../world/StageManager';
 
 export class GameEngine {
-  private readonly renderScale = 3;
+  private readonly renderScale = 4; // 1920x1080 exact integer: 4x bg, 2x 32-bit Hi-Bit sprites, 4x HD text!
   private displayCtx: CanvasRenderingContext2D;
   private worldCanvas: HTMLCanvasElement;
   private worldCtx: CanvasRenderingContext2D;
   private sprites: SpriteBank;
+  private portraits: PortraitBank;
   private bg: BackgroundRenderer;
   private hud: HudRenderer;
   private wheel: WeaponWheel;
@@ -69,6 +71,7 @@ export class GameEngine {
     this.worldCtx = worldCtx;
 
     this.sprites = new SpriteBank();
+    this.portraits = new PortraitBank();
     this.bg = new BackgroundRenderer();
     this.hud = new HudRenderer();
     this.wheel = new WeaponWheel();
@@ -535,7 +538,7 @@ export class GameEngine {
       shakeY = Math.round((Math.random() - 0.5) * 2 * this.shakeIntensity);
     }
 
-    // === PASS 1: 480x270 Pure 16-bit Pixel Art World ===
+    // === PASS 1: 480x270 16-bit Pixel Background ===
     wctx.save();
     wctx.translate(shakeX, shakeY);
 
@@ -551,9 +554,28 @@ export class GameEngine {
         this.stage.victoryActive,
       );
     }
+    wctx.restore();
 
-    wctx.save();
-    wctx.translate(-Math.round(camX), 0);
+    // Blit crisp 480x270 background onto 1920x1080 display canvas at exact 4x integer scale!
+    dctx.imageSmoothingEnabled = false;
+    dctx.drawImage(this.worldCanvas, 0, 0, this.canvas.width, this.canvas.height);
+
+    // === PASS 2: 32-bit Hi-Bit Entities (exact 2x physical pixels) + Crisp 1080p Text & HUD ===
+    dctx.save();
+    dctx.scale(S, S);
+    dctx.imageSmoothingEnabled = false;
+
+    dctx.save();
+    dctx.translate(shakeX, shakeY);
+    if (isEndless) {
+      this.bg.renderDawnSigns(dctx, this.time);
+    } else {
+      this.bg.renderSigns(dctx, camX);
+    }
+
+    // Depth-sorted 32-bit Hi-Bit sprites (Player, Enemies, Trash Bin, Destructibles, Pickups)
+    dctx.save();
+    dctx.translate(-Math.round(camX), 0);
 
     type DrawItem = { z: number; draw: () => void };
     const drawList: DrawItem[] = [];
@@ -567,17 +589,18 @@ export class GameEngine {
             const spr =
               bin.state === 'stuffed' ? this.sprites.trashBinStuffed : this.sprites.trashBinIntact;
             const wiggle = bin.state === 'stuffed' && Math.floor(this.time * 8) % 2 === 0 ? 1 : 0;
-            wctx.drawImage(
+            dctx.drawImage(
               spr.canvas,
-              Math.round(bin.x - spr.anchorX + wiggle),
-              Math.round(bin.z - spr.anchorY),
+              Math.round(bin.x - spr.logicalAnchorX + wiggle),
+              Math.round(bin.z - spr.logicalAnchorY),
+              spr.logicalWidth,
+              spr.logicalHeight,
             );
           },
         });
       }
     }
 
-    // Destructible water coolers & supply crates (depth-sorted!)
     for (const prop of activeDestructibles) {
       drawList.push({
         z: prop.z,
@@ -591,30 +614,33 @@ export class GameEngine {
                 ? this.sprites.supplyBoxBroken
                 : this.sprites.supplyBoxIntact;
           const shake = prop.shakeTimer > 0 && Math.floor(this.time * 40) % 2 === 0 ? 2 : 0;
-          wctx.drawImage(
+          dctx.drawImage(
             spr.canvas,
-            Math.round(prop.x - spr.anchorX + shake),
-            Math.round(prop.z - spr.anchorY),
+            Math.round(prop.x - spr.logicalAnchorX + shake),
+            Math.round(prop.z - spr.logicalAnchorY),
+            spr.logicalWidth,
+            spr.logicalHeight,
           );
         },
       });
     }
 
-    // Ground pickups (枸杞保温杯 / 冰美式 / 粉笔盒!)
     for (const item of this.combat.pickups) {
       drawList.push({
         z: item.z,
         draw: () => {
           const spr = this.sprites.pickups[item.kind];
           const bob = Math.sin(item.bobPhase) * 2.5;
-          wctx.fillStyle = 'rgba(255, 224, 102, 0.35)';
-          wctx.beginPath();
-          wctx.ellipse(Math.round(item.x), Math.round(item.z), 9, 3, 0, 0, Math.PI * 2);
-          wctx.fill();
-          wctx.drawImage(
+          dctx.fillStyle = 'rgba(255, 224, 102, 0.35)';
+          dctx.beginPath();
+          dctx.ellipse(Math.round(item.x), Math.round(item.z), 9, 3, 0, 0, Math.PI * 2);
+          dctx.fill();
+          dctx.drawImage(
             spr.canvas,
-            Math.round(item.x - spr.anchorX),
-            Math.round(item.z - item.y - spr.anchorY + bob),
+            Math.round(item.x - spr.logicalAnchorX),
+            Math.round(item.z - item.y - spr.logicalAnchorY + bob),
+            spr.logicalWidth,
+            spr.logicalHeight,
           );
         },
       });
@@ -622,13 +648,13 @@ export class GameEngine {
 
     drawList.push({
       z: this.player.z,
-      draw: () => this.player.render(wctx, this.sprites),
+      draw: () => this.player.render(dctx, this.sprites),
     });
 
     for (const enemy of this.enemies) {
       drawList.push({
         z: enemy.z,
-        draw: () => enemy.render(wctx, this.sprites),
+        draw: () => enemy.render(dctx, this.sprites),
       });
     }
 
@@ -637,29 +663,11 @@ export class GameEngine {
       item.draw();
     }
 
-    wctx.restore();
+    // World particles drawn cleanly above characters
+    dctx.restore();
+    this.particles.renderParticles(dctx, camX);
 
-    this.particles.renderParticles(wctx, camX);
-    wctx.restore(); // end shake on world canvas
-
-    // Blit crisp 480x270 pixel art onto 1440x810 HD display canvas with nearest-neighbor!
-    dctx.imageSmoothingEnabled = false;
-    dctx.drawImage(this.worldCanvas, 0, 0, this.canvas.width, this.canvas.height);
-
-    // === PASS 2: 3x HD Crisp Text, World Overlays, HUD & Weapon Wheel ===
-    dctx.save();
-    dctx.scale(S, S);
-    dctx.imageSmoothingEnabled = false;
-
-    // World-anchored crisp text (signs, enemy nameplates/bubbles, projectiles, score popups)
-    dctx.save();
-    dctx.translate(shakeX, shakeY);
-    if (isEndless) {
-      this.bg.renderDawnSigns(dctx, this.time);
-    } else {
-      this.bg.renderSigns(dctx, camX);
-    }
-
+    // Overhead nameplates, speech bubbles, pickup labels & projectiles
     dctx.save();
     dctx.translate(-Math.round(camX), 0);
     for (const enemy of this.enemies) {
@@ -732,6 +740,7 @@ export class GameEngine {
       this.stage,
       this.endless,
       this.sprites,
+      this.portraits,
     );
 
     this.wheel.render(dctx, this.player, this.sprites);

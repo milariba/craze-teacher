@@ -1,8 +1,19 @@
 import { EnemyKind, PickupKind, WeaponId } from '../game/types';
-import { BakedSprite, bakeSprite, pxDot, pxRect } from './PixelCanvas';
+import {
+  BakedSprite,
+  bakeSprite,
+  pxArcSmear,
+  pxCapsule,
+  pxCircle,
+  pxDot,
+  pxEllipse,
+  pxPoly,
+  pxRect,
+} from './PixelCanvas';
 
 export type PlayerPose =
   | 'idle'
+  | 'idle1'
   | 'walk0'
   | 'walk1'
   | 'walk2'
@@ -26,6 +37,7 @@ export type EnemyPose = 'idle' | 'walk0' | 'walk1' | 'windup' | 'attack' | 'hurt
 interface CharacterPalette {
   hair: string;
   hairShade: string;
+  hairHi: string;
   skin: string;
   skinShade: string;
   top: string;
@@ -34,485 +46,805 @@ interface CharacterPalette {
   pants: string;
   pantsShade: string;
   shoes: string;
-  belly?: number; // extra width for heavier builds
+  belly?: number;
   bald?: boolean;
   afro?: boolean;
   ponytail?: boolean;
   glasses?: boolean;
   tie?: string;
-  prop?: 'phone' | 'papers' | 'report' | 'none';
+  prop?: 'phone' | 'recPhone' | 'papers' | 'report' | 'none';
+  female?: boolean;
 }
 
 const ENEMY_PALETTES: Record<EnemyKind, CharacterPalette> = {
   minion_phone: {
     hair: '#2b252c',
     hairShade: '#19141a',
+    hairHi: '#4a414d',
     skin: '#f2c39b',
-    skinShade: '#d99e73',
-    top: '#6b7b8c',
-    topShade: '#4a5766',
-    topAccent: '#a2b2c2',
-    pants: '#2c303a',
-    pantsShade: '#1c1f26',
-    shoes: '#d9d9d9',
+    skinShade: '#d49a6f',
+    top: '#6b7d91',
+    topShade: '#4a5a6b',
+    topAccent: '#a8bdd4',
+    pants: '#2c313d',
+    pantsShade: '#1b1f29',
+    shoes: '#e6e6e6',
     prop: 'phone',
   },
   minion_paper: {
     hair: '#3a2a24',
     hairShade: '#241815',
-    skin: '#f4c7a1',
+    hairHi: '#61483f',
+    skin: '#f5c9a4',
     skinShade: '#d9a176',
-    top: '#7fa8d4',
-    topShade: '#567ea8',
+    top: '#7faad8',
+    topShade: '#537ea8',
     topAccent: '#ffffff',
-    pants: '#343c4a',
-    pantsShade: '#212733',
-    shoes: '#2b2b2b',
+    pants: '#343d4d',
+    pantsShade: '#202733',
+    shoes: '#2b2828',
     glasses: true,
     prop: 'papers',
   },
   minion_chat: {
     hair: '#2c1e2f',
     hairShade: '#1b111d',
-    skin: '#f7cdb0',
+    hairHi: '#543b59',
+    skin: '#f7cfb2',
     skinShade: '#dca482',
-    top: '#c95d8b',
-    topShade: '#9a3e67',
+    top: '#cf5b8d',
+    topShade: '#9a3b65',
     topAccent: '#ffd1e3',
-    pants: '#2e2b42',
-    pantsShade: '#1e1c2e',
-    shoes: '#f0ece1',
+    pants: '#2e2b45',
+    pantsShade: '#1e1c30',
+    shoes: '#f4efe6',
     ponytail: true,
+    female: true,
     prop: 'phone',
   },
   boss_snack_mom: {
-    hair: '#1e181e',
-    hairShade: '#0d090d',
+    hair: '#1f1821',
+    hairShade: '#0d090f',
+    hairHi: '#3d3342',
     skin: '#f2bf96',
-    skinShade: '#d6976c',
-    top: '#c92a2a', // Red puffer vest!
-    topShade: '#8f1919',
-    topAccent: '#2b2b33', // Black sleeves
-    pants: '#2d2e38',
-    pantsShade: '#1b1c24',
-    shoes: '#d63333',
-    belly: 4,
+    skinShade: '#d49468',
+    top: '#d12c2c', // Red quilted puffer vest!
+    topShade: '#8f1818',
+    topAccent: '#262630', // Black hoodie sleeves
+    pants: '#2b2d38',
+    pantsShade: '#1a1b24',
+    shoes: '#e03535',
+    belly: 6,
     afro: true,
+    female: true,
   },
   boss_blame_dad: {
     hair: '#3a343b',
     hairShade: '#241f24',
+    hairHi: '#59525c',
     skin: '#eeb68c',
-    skinShade: '#cf8f63',
-    top: '#2b4162', // Deep navy tracksuit
-    topShade: '#1b2a42',
-    topAccent: '#486591',
-    pants: '#363b47',
-    pantsShade: '#232730',
-    shoes: '#302826',
-    belly: 5,
+    skinShade: '#cc8c60',
+    top: '#2a4266', // Deep navy tracksuit
+    topShade: '#1a2b45',
+    topAccent: '#dbe7f5', // Sporty white side stripe
+    pants: '#363c4a',
+    pantsShade: '#222630',
+    shoes: '#362a26',
+    belly: 7,
     bald: true,
   },
   boss_group_mom: {
-    hair: '#1e1821',
-    hairShade: '#100c12',
-    skin: '#f7cba8',
-    skinShade: '#daa27c',
-    top: '#c21e88', // Bright magenta sweater
+    hair: '#1e1722',
+    hairShade: '#100c14',
+    hairHi: '#42354a',
+    skin: '#f8cda8',
+    skinShade: '#daa078',
+    top: '#c71f8c', // Bright magenta knit sweater
     topShade: '#8a1260',
-    topAccent: '#e655b3',
-    pants: '#323a4f',
-    pantsShade: '#202636',
-    shoes: '#2c2c34',
+    topAccent: '#f274c6',
+    pants: '#313a52',
+    pantsShade: '#1f2638',
+    shoes: '#2d2d38',
     ponytail: true,
+    female: true,
     prop: 'phone',
   },
   boss_complaint_dad: {
     hair: '#2a2220',
     hairShade: '#171110',
+    hairHi: '#4d3e3a',
     skin: '#ebba92',
-    skinShade: '#cc9368',
-    top: '#b58d3d', // Khaki jacket
-    topShade: '#826325',
+    skinShade: '#cc9166',
+    top: '#bd923c', // Khaki collared jacket
+    topShade: '#856422',
     topAccent: '#2f2b2b',
     pants: '#2b2d36',
     pantsShade: '#1a1b22',
-    shoes: '#33241d',
-    belly: 3,
-    prop: 'phone',
+    shoes: '#38271f',
+    belly: 4,
+    prop: 'recPhone',
   },
   boss_form_director: {
-    hair: '#222026',
+    hair: '#222028',
     hairShade: '#111014',
+    hairHi: '#454252',
     skin: '#f2c8a4',
-    skinShade: '#d49f77',
-    top: '#69b3e7', // Light blue shirt
-    topShade: '#4287ba',
-    topAccent: '#d9f0ff',
-    pants: '#262933',
-    pantsShade: '#161820',
-    shoes: '#1e1a1a',
+    skinShade: '#d49d74',
+    top: '#6ab6eb', // Crisp light blue shirt
+    topShade: '#4187ba',
+    topAccent: '#e3f4ff',
+    pants: '#252936',
+    pantsShade: '#161821',
+    shoes: '#1f1b1b',
     glasses: true,
     prop: 'papers',
   },
   boss_dean: {
     hair: '#2a2526',
     hairShade: '#161213',
+    hairHi: '#4d4648',
     skin: '#e8b38b',
-    skinShade: '#c78c62',
-    top: '#5c6370', // Grey formal suit
-    topShade: '#3e434d',
-    topAccent: '#e9ecef',
-    pants: '#3a3f4a',
-    pantsShade: '#262a33',
-    shoes: '#1a1616',
-    belly: 3,
-    tie: '#2c3e8c',
+    skinShade: '#c4895e',
+    top: '#5d6573', // Tailored grey formal suit
+    topShade: '#3d434f',
+    topAccent: '#f1f3f5',
+    pants: '#3a404d',
+    pantsShade: '#252a33',
+    shoes: '#1c1717',
+    belly: 4,
+    tie: '#2b4299',
   },
   boss_principal: {
-    hair: '#4a4a52',
-    hairShade: '#2d2d33',
+    hair: '#585863',
+    hairShade: '#383842',
+    hairHi: '#8a8a99',
     skin: '#eebf96',
-    skinShade: '#cc956c',
-    top: '#2a334d', // Dark Zhongshan/Mao suit
-    topShade: '#192033',
-    topAccent: '#465378',
-    pants: '#1e2436',
-    pantsShade: '#111521',
+    skinShade: '#cc936a',
+    top: '#283352', // Dignified dark Zhongshan suit
+    topShade: '#182036',
+    topAccent: '#ffd166', // Gold buttons
+    pants: '#1d2438',
+    pantsShade: '#111624',
     shoes: '#1a1616',
-    belly: 3,
+    belly: 5,
     bald: true,
     prop: 'report',
   },
 };
 
+/**
+ * 32-bit Hi-Bit 96x112 Teacher Character (River City Girls / Scott Pilgrim arcade proportion!)
+ * Anchor: (48, 100) -> maps cleanly to 48x56 logical units at exact 2x physical pixels!
+ */
 function drawTeacherFrame(ctx: CanvasRenderingContext2D, pose: PlayerPose): void {
-  const cx = 24;
-  const baseY = 50;
+  const cx = 48;
+  const baseY = 100;
 
   if (pose === 'knockdown') {
-    // Lying flat on ground
-    pxRect(ctx, 8, baseY - 10, 12, 7, '#273454');
-    pxRect(ctx, 4, baseY - 9, 5, 5, '#f8f9fa');
-    pxRect(ctx, 20, baseY - 12, 13, 9, '#8da86e');
-    pxRect(ctx, 22, baseY - 11, 10, 3, '#aec78c');
-    pxRect(ctx, 33, baseY - 13, 9, 9, '#f8cfb0');
-    pxRect(ctx, 36, baseY - 15, 7, 6, '#593629');
-    pxRect(ctx, 42, baseY - 13, 4, 4, '#47291e'); // bun
-    pxRect(ctx, 18, baseY - 5, 4, 4, '#ffd43b'); // duck keychain
+    // Organic supine knockdown pose
+    pxCapsule(ctx, 18, baseY - 10, 40, baseY - 12, 5, '#273559');
+    pxEllipse(ctx, 13, baseY - 10, 6, 4, '#f8f9fa'); // white sneaker
+    pxEllipse(ctx, 50, baseY - 13, 14, 9, '#8da86e'); // sage cardigan torso
+    pxEllipse(ctx, 52, baseY - 15, 11, 4, '#b5cf91'); // sunset rim
+    pxCircle(ctx, 70, baseY - 15, 9, '#fad2b4'); // head
+    pxEllipse(ctx, 73, baseY - 19, 8, 5, '#593629'); // hair
+    pxCircle(ctx, 81, baseY - 15, 5, '#47291e'); // bun
+    pxRect(ctx, 68, baseY - 15, 4, 2, '#1b1022'); // dizzy eye
+    pxCircle(ctx, 39, baseY - 6, 4, '#ffd43b'); // yellow duck keychain!
+    pxDot(ctx, 43, baseY - 6, '#ff7b00');
     return;
   }
 
+  // Articulated pose kinematics
   let bobY = 0;
   let leanX = 0;
-  let leftLegX = cx - 4;
-  let rightLegX = cx + 1;
-  let leftLegY = baseY - 14;
-  let rightLegY = baseY - 14;
+  let hipY = baseY - 32;
   let kicking = false;
   let highKick = false;
 
-  if (pose === 'walk0' || pose === 'walk2') {
-    bobY = -1;
-    leftLegX = pose === 'walk0' ? cx - 6 : cx + 2;
-    rightLegX = pose === 'walk0' ? cx + 3 : cx - 6;
-  } else if (pose === 'walk1' || pose === 'walk3') {
-    leftLegX = cx - 3;
-    rightLegX = cx + 1;
+  let bKneeX = cx - 6;
+  let bKneeY = baseY - 17;
+  let bFootX = cx - 8;
+  let bFootY = baseY - 4;
+
+  let fKneeX = cx + 5;
+  let fKneeY = baseY - 17;
+  let fFootX = cx + 6;
+  let fFootY = baseY - 4;
+
+  if (pose === 'idle1') {
+    bobY = -2;
+  } else if (pose === 'walk0') {
+    bobY = -2;
+    bKneeX = cx - 10;
+    bKneeY = baseY - 18;
+    bFootX = cx - 15;
+    bFootY = baseY - 6;
+    fKneeX = cx + 9;
+    fKneeY = baseY - 19;
+    fFootX = cx + 13;
+    fFootY = baseY - 5;
+  } else if (pose === 'walk1') {
+    bobY = 0;
+    bKneeX = cx - 3;
+    bFootX = cx - 4;
+    fKneeX = cx + 3;
+    fFootX = cx + 4;
+  } else if (pose === 'walk2') {
+    bobY = -2;
+    bKneeX = cx + 8;
+    bKneeY = baseY - 18;
+    bFootX = cx + 12;
+    bFootY = baseY - 6;
+    fKneeX = cx - 9;
+    fKneeY = baseY - 18;
+    fFootX = cx - 14;
+    fFootY = baseY - 5;
+  } else if (pose === 'walk3') {
+    bobY = 0;
+    bKneeX = cx + 2;
+    bFootX = cx + 3;
+    fKneeX = cx - 3;
+    fFootX = cx - 4;
   } else if (pose === 'dash') {
-    leanX = 3;
-    bobY = 2;
-    leftLegX = cx - 8;
-    rightLegX = cx + 5;
+    leanX = 6;
+    bobY = 4;
+    bKneeX = cx - 12;
+    bFootX = cx - 22;
+    bFootY = baseY - 7;
+    fKneeX = cx + 11;
+    fFootX = cx + 16;
+    fFootY = baseY - 4;
   } else if (pose === 'jump') {
-    bobY = -3;
-    leftLegY = baseY - 16;
-    rightLegY = baseY - 18;
+    bobY = -5;
+    bKneeX = cx - 8;
+    bKneeY = baseY - 22;
+    bFootX = cx - 12;
+    bFootY = baseY - 12;
+    fKneeX = cx + 9;
+    fKneeY = baseY - 26;
+    fFootX = cx + 6;
+    fFootY = baseY - 14;
   } else if (pose === 'kick' || pose === 'jumpKick') {
     kicking = true;
     highKick = pose === 'kick';
-    leanX = -2;
+    leanX = highKick ? -5 : -3;
+    bobY = highKick ? -1 : -3;
   } else if (pose === 'grabKnee') {
-    leanX = 2;
-    rightLegX = cx + 6;
-    rightLegY = baseY - 21;
+    leanX = 4;
+    fKneeX = cx + 15;
+    fKneeY = baseY - 34;
+    fFootX = cx + 10;
+    fFootY = baseY - 20;
   } else if (pose === 'hurt') {
-    leanX = -3;
-    bobY = 1;
+    leanX = -6;
+    bobY = 2;
+  } else if (pose === 'punch1' || pose === 'punch2') {
+    leanX = 4;
+  } else if (pose === 'punch3') {
+    leanX = 3;
+    bobY = -4;
   } else if (pose === 'victory') {
-    bobY = -1;
+    bobY = -2;
   }
 
-  const ty = baseY - 30 + bobY;
+  const ty = baseY - 60 + bobY;
   const tx = cx + leanX;
+  hipY = ty + 28;
 
-  // --- LEGS (Navy pants + crisp white sneakers) ---
+  // --- COMBAT SMEAR ARCS (behind or sweeping around character!) ---
+  if (pose === 'kick') {
+    pxArcSmear(ctx, tx + 8, hipY - 8, 36, 23, -72, 16, '#ffe066');
+    pxArcSmear(ctx, tx + 8, hipY - 8, 34, 28, -62, 8, '#fff9db');
+  } else if (pose === 'jumpKick') {
+    pxRect(ctx, tx - 22, hipY - 6, 14, 2, '#fff5cc');
+    pxRect(ctx, tx - 26, hipY + 2, 18, 2, '#ffd166');
+  } else if (pose === 'punch3') {
+    pxArcSmear(ctx, tx + 8, ty + 6, 30, 19, -110, -15, '#ffd166');
+    pxArcSmear(ctx, tx + 8, ty + 6, 28, 23, -100, -25, '#ffffff');
+  } else if (pose === 'swing') {
+    pxArcSmear(ctx, tx + 10, ty + 10, 34, 24, -60, 40, '#ffad5a');
+  }
+
+  // --- BACK ARM (for depth!) ---
+  if (pose === 'kick' || pose === 'punch1' || pose === 'punch2') {
+    pxCapsule(ctx, tx - 6, ty + 6, tx - 14, ty + 15, 4, '#68824c');
+    pxCircle(ctx, tx - 15, ty + 17, 3.5, '#e3ad86');
+  }
+
+  // --- WHITE CANVAS TOTE BAG (slung smoothly at back hip) ---
+  const bagX = tx - 15;
+  const bagY = ty + 15;
+  pxCapsule(ctx, tx - 8, ty + 3, bagX + 3, bagY + 4, 2, '#e6dfd1'); // shoulder strap
+  pxPoly(
+    ctx,
+    [
+      [bagX - 5, bagY],
+      [bagX + 6, bagY + 1],
+      [bagX + 7, bagY + 19],
+      [bagX - 6, bagY + 18],
+    ],
+    '#f4efe6',
+  );
+  pxPoly(
+    ctx,
+    [
+      [bagX - 6, bagY + 12],
+      [bagX + 7, bagY + 13],
+      [bagX + 7, bagY + 19],
+      [bagX - 6, bagY + 18],
+    ],
+    '#d9cebc',
+  );
+
+  // --- LEGS (Articulated tailored navy trousers + detailed white sneakers!) ---
   if (kicking) {
-    // Supporting leg
-    pxRect(ctx, cx - 5, baseY - 15, 5, 13, '#1b243d');
-    pxRect(ctx, cx - 6, baseY - 3, 7, 3, '#f8f9fa');
-    // High dramatic outstretched kicking leg (just like the video!)
+    // Supporting standing leg
+    pxCapsule(ctx, tx - 4, hipY, cx - 8, baseY - 17, 4.5, '#192340');
+    pxCapsule(ctx, cx - 8, baseY - 17, cx - 9, baseY - 5, 4, '#192340');
+    pxEllipse(ctx, cx - 7, baseY - 3, 7, 3.5, '#f1f3f5');
+    pxRect(ctx, cx - 13, baseY - 1, 13, 2, '#ced4da');
+
     if (highKick) {
-      pxRect(ctx, cx, baseY - 19, 8, 5, '#273454');
-      pxRect(ctx, cx + 6, baseY - 24, 9, 5, '#273454');
-      pxRect(ctx, cx + 14, baseY - 28, 6, 5, '#f8f9fa'); // white sneaker!
-      pxRect(ctx, cx + 15, baseY - 27, 4, 2, '#dee2e6');
+      // Dramatic high side-kick straight from the video!
+      pxCapsule(ctx, tx + 2, hipY - 2, tx + 18, hipY - 14, 5, '#273559');
+      pxCapsule(ctx, tx + 18, hipY - 14, tx + 32, hipY - 25, 4.2, '#273559');
+      pxCapsule(ctx, tx + 4, hipY - 4, tx + 28, hipY - 22, 1.8, '#3f5387'); // highlight seam
+      // Crisp white sneaker pointing up-right!
+      pxEllipse(ctx, tx + 36, hipY - 29, 7, 4.5, '#ffffff');
+      pxRect(ctx, tx + 33, hipY - 26, 7, 2, '#ced4da');
     } else {
-      // Jump kick forward
-      pxRect(ctx, cx + 1, baseY - 17, 13, 5, '#273454');
-      pxRect(ctx, cx + 13, baseY - 18, 6, 5, '#f8f9fa');
+      // Flying Double Dragon jump kick!
+      pxCapsule(ctx, tx + 2, hipY - 2, tx + 26, hipY - 4, 4.8, '#273559');
+      pxEllipse(ctx, tx + 31, hipY - 5, 7, 4.5, '#ffffff');
+      pxRect(ctx, tx + 28, hipY - 2, 7, 2, '#ced4da');
     }
   } else {
     // Back leg
-    pxRect(ctx, leftLegX, leftLegY, 4, 12, '#1b243d');
-    pxRect(ctx, leftLegX, leftLegY + 11, 6, 3, '#e9ecef');
+    pxCapsule(ctx, tx - 3, hipY, bKneeX, bKneeY, 4.5, '#1a2442');
+    pxCapsule(ctx, bKneeX, bKneeY, bFootX, bFootY, 3.8, '#1a2442');
+    pxEllipse(ctx, bFootX + 2, bFootY + 1, 6.5, 3, '#dee2e6');
+    pxRect(ctx, bFootX - 3, bFootY + 3, 12, 1.5, '#adb5bd');
+
     // Front leg
-    pxRect(ctx, rightLegX, rightLegY, 4, 12, '#273454');
-    pxRect(ctx, rightLegX, rightLegY + 11, 6, 3, '#ffffff');
+    pxCapsule(ctx, tx + 3, hipY, fKneeX, fKneeY, 4.6, '#273559');
+    pxCapsule(ctx, fKneeX, fKneeY, fFootX, fFootY, 4, '#273559');
+    pxCapsule(ctx, tx + 4, hipY + 1, fKneeX + 1, fKneeY, 1.4, '#3d5185'); // sunlit highlight
+    pxEllipse(ctx, fFootX + 2, fFootY + 1, 7, 3.2, '#ffffff');
+    pxRect(ctx, fFootX - 3, fFootY + 3, 13, 1.5, '#ced4da');
   }
 
-  // --- TORSO (Sage green knit cardigan + white collar) ---
-  pxRect(ctx, tx - 6, ty, 12, 16, '#8da86e');
-  pxRect(ctx, tx - 6, ty + 1, 3, 14, '#6c8750'); // shadow side
-  pxRect(ctx, tx + 2, ty + 1, 3, 12, '#aec78c'); // sunset rim highlight
-  // White collar & belt
-  pxRect(ctx, tx - 2, ty - 1, 5, 3, '#ffffff');
-  pxRect(ctx, tx - 6, ty + 14, 12, 2, '#1b243d');
+  // --- TORSO (Tapered Sage-Green Knit Cardigan + White Shirt Collar + Belt) ---
+  pxPoly(
+    ctx,
+    [
+      [tx - 11, ty + 2],
+      [tx + 11, ty + 2],
+      [tx + 9, ty + 28],
+      [tx - 10, ty + 28],
+    ],
+    '#8da86e',
+  );
+  // Shadow left side & warm sunset rim right side
+  pxPoly(
+    ctx,
+    [
+      [tx - 11, ty + 2],
+      [tx - 4, ty + 3],
+      [tx - 5, ty + 28],
+      [tx - 10, ty + 28],
+    ],
+    '#68824c',
+  );
+  pxPoly(
+    ctx,
+    [
+      [tx + 5, ty + 2],
+      [tx + 11, ty + 2],
+      [tx + 9, ty + 27],
+      [tx + 4, ty + 27],
+    ],
+    '#b5cf91',
+  );
+  // Subtle cardigan knit center line & buttons
+  pxRect(ctx, tx + 1, ty + 8, 1, 18, '#68824c');
+  pxDot(ctx, tx + 2, ty + 11, '#f4efe6');
+  pxDot(ctx, tx + 2, ty + 17, '#f4efe6');
+  pxDot(ctx, tx + 2, ty + 23, '#f4efe6');
+  // Crisp white shirt V-collar
+  pxPoly(
+    ctx,
+    [
+      [tx - 5, ty],
+      [tx + 6, ty],
+      [tx + 2, ty + 8],
+    ],
+    '#ffffff',
+  );
+  // Navy belt + gold buckle
+  pxRect(ctx, tx - 10, ty + 26, 20, 4, '#1b243d');
+  pxRect(ctx, tx + 1, ty + 26, 4, 4, '#ffd166');
 
-  // --- WHITE CANVAS TOTE BAG (slung behind/side) ---
-  pxRect(ctx, tx - 9, ty + 6, 5, 11, '#f4efe6');
-  pxRect(ctx, tx - 9, ty + 14, 5, 3, '#dcd2c0');
-  pxRect(ctx, tx - 7, ty + 1, 2, 6, '#e6dfd3'); // strap
+  // --- ICONIC Q-CUTE YELLOW RUBBER DUCK KEYCHAIN at waist! ---
+  const duckSway = pose === 'walk0' || pose === 'kick' || pose === 'dash' ? -4 : pose === 'walk2' ? 2 : 0;
+  const dx = tx - 8 + duckSway;
+  const dy = ty + 33;
+  pxRect(ctx, dx + 1, dy - 5, 1, 4, '#ced4da'); // silver keychain link
+  pxEllipse(ctx, dx, dy + 2, 5, 4, '#ffd43b'); // duck body
+  pxCircle(ctx, dx + 1, dy - 2, 3.8, '#ffe066'); // duck head
+  pxRect(ctx, dx + 4, dy - 2, 3, 2, '#ff7b00'); // orange beak!
+  pxDot(ctx, dx + 2, dy - 3, '#1b1022'); // cute eye
+  pxDot(ctx, dx - 1, dy + 1, '#fff3bf'); // belly shine
 
-  // --- ICONIC YELLOW RUBBER DUCK KEYCHAIN at waist! ---
-  const duckSway = pose === 'walk0' || pose === 'kick' || pose === 'dash' ? -2 : 0;
-  pxRect(ctx, tx - 5 + duckSway, ty + 16, 4, 4, '#ffd43b');
-  pxDot(ctx, tx - 2 + duckSway, ty + 17, '#ff7b00'); // orange duck beak
-  pxDot(ctx, tx - 4 + duckSway, ty + 17, '#1c121e'); // tiny eye
-
-  // --- HEAD (Low brown bun + warm skin + thin glasses) ---
-  const hx = tx - 4;
+  // --- HEAD (Rounded Anime-Arcade Face + Layered Chestnut Hair + Low Bun) ---
+  const hx = tx + 1;
   const hy = ty - 12;
-  // Low hair bun at back
-  pxRect(ctx, hx - 4, hy + 4, 4, 5, '#4a2b20');
-  pxRect(ctx, hx - 3, hy + 5, 2, 3, '#6b4232');
-  // Hair crown
-  pxRect(ctx, hx - 1, hy, 10, 5, '#593629');
-  pxRect(ctx, hx + 5, hy + 1, 4, 2, '#7d4f3d'); // sunset highlight on hair
-  // Face
-  pxRect(ctx, hx + 1, hy + 4, 8, 7, '#f8cfb0');
-  pxRect(ctx, hx + 1, hy + 9, 7, 2, '#e3ad86');
-  // Hair side lock
-  pxRect(ctx, hx - 1, hy + 4, 3, 6, '#4a2b20');
-  // Eye + determined brow
+
+  // Neck
+  pxRect(ctx, hx - 3, hy + 8, 6, 5, '#e0a680');
+
+  // Plump rounded low hair bun behind head + scrunchy
+  pxCircle(ctx, hx - 12, hy + 2, 6, '#4a2b20');
+  pxCircle(ctx, hx - 11, hy, 3.5, '#6e4232');
+  pxRect(ctx, hx - 8, hy - 1, 2, 6, '#d6453a'); // cute red hair tie!
+
+  // Main rounded head / face
+  pxEllipse(ctx, hx, hy, 9.5, 10, '#fad2b4');
+  // Chin / jaw shading
+  pxEllipse(ctx, hx - 1, hy + 6, 7.5, 4, '#e3ad86');
+  pxEllipse(ctx, hx, hy + 1, 8.5, 7, '#fad2b4');
+
+  // Layered chestnut hair crown + bangs + side framing lock
+  pxEllipse(ctx, hx - 1, hy - 6, 10.5, 6.5, '#593629');
+  pxPoly(
+    ctx,
+    [
+      [hx - 11, hy - 5],
+      [hx - 4, hy - 6],
+      [hx - 5, hy + 7],
+      [hx - 10, hy + 5],
+    ],
+    '#4a2b20',
+  );
+  // Warm golden sunset hair rim highlight!
+  pxEllipse(ctx, hx + 3, hy - 9, 5.5, 2.2, '#8f5d47');
+  pxRect(ctx, hx + 4, hy - 6, 5, 3, '#6e4232'); // swooping bangs
+
+  // Expressive anime-arcade face details!
+  // Soft cheek blush
+  pxRect(ctx, hx + 1, hy + 3, 3, 2, '#f5a0a0');
+
   if (pose === 'hurt') {
-    pxRect(ctx, hx + 5, hy + 6, 3, 1, '#1c121e');
-    pxRect(ctx, hx + 6, hy + 9, 2, 2, '#b53838'); // open mouth
+    // Squinting > < hurt eye + open mouth
+    pxRect(ctx, hx + 3, hy - 1, 4, 1.5, '#1b1022');
+    pxRect(ctx, hx + 3, hy + 1, 4, 1.5, '#1b1022');
+    pxEllipse(ctx, hx + 5, hy + 5, 2.5, 2.5, '#b53838');
+  } else if (pose === 'victory') {
+    // Happy curved winking eye + bright smile!
+    pxRect(ctx, hx + 3, hy - 1, 5, 2, '#1b1022');
+    pxRect(ctx, hx + 4, hy + 4, 4, 2, '#d64545');
   } else {
-    pxRect(ctx, hx + 5, hy + 5, 3, 1, '#3d2218'); // angry brow
-    pxDot(ctx, hx + 6, hy + 7, '#1c121e'); // eye
-    pxDot(ctx, hx + 7, hy + 7, '#1c121e');
+    // Fierce determined teacher eye (white sclera + dark iris + specular gleam!)
+    pxRect(ctx, hx + 2, hy - 3, 6, 2, '#3d2218'); // angled determined brow
+    pxRect(ctx, hx + 3, hy - 1, 5, 4, '#ffffff');
+    pxRect(ctx, hx + 4, hy - 1, 3.5, 4, '#1b1022');
+    pxDot(ctx, hx + 6, hy - 1, '#ffffff'); // crisp eye shine!
+    // Thin chic glasses rim hint
+    pxRect(ctx, hx + 2, hy + 3, 6, 1, '#9c7d6b');
+    // Fighting grit mouth during attacks, calm mouth on idle
+    if (pose === 'punch1' || pose === 'punch2' || pose === 'punch3' || pose === 'kick' || pose === 'swing') {
+      pxRect(ctx, hx + 4, hy + 5, 4, 2, '#b53838');
+      pxRect(ctx, hx + 5, hy + 5, 2, 1, '#ffffff'); // clenched teeth!
+    } else {
+      pxRect(ctx, hx + 4, hy + 5, 3, 1.5, '#c26d6d');
+    }
   }
 
-  // --- FRONT ARM / ATTACK POSES ---
+  // --- FRONT ARTICULATED ARM ---
+  const shX = tx + 5;
+  const shY = ty + 6;
   if (pose === 'punch1') {
-    // Quick jab forward
-    pxRect(ctx, tx + 4, ty + 2, 11, 4, '#8da86e');
-    pxRect(ctx, tx + 15, ty + 2, 4, 4, '#f8cfb0');
-    pxRect(ctx, tx + 18, ty + 1, 2, 6, '#ffe599'); // punch impact streak
+    pxCapsule(ctx, shX, shY, shX + 20, shY, 4.2, '#8da86e');
+    pxCapsule(ctx, shX, shY - 2, shX + 18, shY - 2, 1.6, '#b5cf91');
+    pxCircle(ctx, shX + 24, shY, 4.8, '#fad2b4');
+    // Punch wind impact burst
+    pxRect(ctx, shX + 30, shY - 5, 3, 10, '#ffe066');
+    pxRect(ctx, shX + 33, shY - 2, 4, 4, '#ffffff');
   } else if (pose === 'punch2') {
-    // Power cross punch
-    pxRect(ctx, tx + 4, ty + 3, 14, 4, '#aec78c');
-    pxRect(ctx, tx + 17, ty + 2, 5, 5, '#f8cfb0');
+    pxCapsule(ctx, shX, shY + 1, shX + 25, shY + 2, 4.4, '#b5cf91');
+    pxCircle(ctx, shX + 29, shY + 2, 5.2, '#fad2b4');
+    pxArcSmear(ctx, shX + 14, shY + 2, 22, 16, -30, 30, '#ffe599');
   } else if (pose === 'punch3') {
-    // Rising uppercut!
-    pxRect(ctx, tx + 4, ty - 6, 5, 11, '#aec78c');
-    pxRect(ctx, tx + 4, ty - 10, 5, 5, '#f8cfb0');
-    pxRect(ctx, tx + 2, ty - 12, 8, 2, '#ffd166');
+    // Rising Shoryuken Uppercut!
+    pxCapsule(ctx, shX, shY, shX + 6, shY - 12, 4.2, '#b5cf91');
+    pxCapsule(ctx, shX + 6, shY - 12, shX + 5, shY - 24, 4.2, '#8da86e');
+    pxCircle(ctx, shX + 5, shY - 28, 5, '#fad2b4');
   } else if (pose === 'grab' || pose === 'grabKnee') {
-    // Both arms reaching out grabbing opponent collar
-    pxRect(ctx, tx + 4, ty + 2, 10, 4, '#8da86e');
-    pxRect(ctx, tx + 13, ty + 2, 4, 4, '#f8cfb0');
+    pxCapsule(ctx, shX, shY, shX + 18, shY + 2, 4, '#8da86e');
+    pxCircle(ctx, shX + 21, shY + 2, 4.2, '#fad2b4');
   } else if (pose === 'swing') {
-    // Heavy overhead/horizontal swing arm
-    pxRect(ctx, tx + 3, ty + 1, 11, 4, '#aec78c');
-    pxRect(ctx, tx + 13, ty + 1, 4, 4, '#f8cfb0');
+    pxCapsule(ctx, shX, shY, shX + 18, shY - 2, 4.2, '#b5cf91');
+    pxCircle(ctx, shX + 21, shY - 2, 4.5, '#fad2b4');
   } else if (pose === 'victory') {
-    // Fist raised triumphantly!
-    pxRect(ctx, tx + 3, ty - 9, 4, 12, '#aec78c');
-    pxRect(ctx, tx + 3, ty - 13, 4, 4, '#f8cfb0');
+    // Triumphant fist pump to the sunset sky!
+    pxCapsule(ctx, shX, shY, shX + 8, shY - 12, 4, '#b5cf91');
+    pxCapsule(ctx, shX + 8, shY - 12, shX + 5, shY - 26, 3.8, '#8da86e');
+    pxCircle(ctx, shX + 5, shY - 30, 4.5, '#fad2b4');
   } else if (pose === 'kick') {
-    // Guard arms while kicking
-    pxRect(ctx, tx - 5, ty + 3, 5, 6, '#6c8750');
-    pxRect(ctx, tx + 2, ty + 3, 5, 5, '#aec78c');
+    // Martial arts guard arm bent at elbow
+    pxCapsule(ctx, shX - 2, shY, shX + 4, shY + 9, 3.8, '#b5cf91');
+    pxCapsule(ctx, shX + 4, shY + 9, shX + 11, shY + 3, 3.6, '#8da86e');
+    pxCircle(ctx, shX + 13, shY + 2, 3.8, '#fad2b4');
   } else {
-    // Standard Double Dragon fighting stance arm
-    const armShift = pose === 'walk0' ? 2 : pose === 'walk2' ? -2 : 0;
-    pxRect(ctx, tx + 2 + armShift, ty + 3, 5, 8, '#aec78c');
-    pxRect(ctx, tx + 4 + armShift, ty + 9, 4, 3, '#f8cfb0');
+    // Classic Double Dragon fighting guard with subtle stride swing
+    const swing = pose === 'walk0' ? 5 : pose === 'walk2' ? -5 : pose === 'idle1' ? 1 : 0;
+    const elbX = shX - 1 + swing * 0.5;
+    const elbY = shY + 11;
+    const fistX = elbX + 8 + swing;
+    const fistY = elbY - 3;
+    pxCapsule(ctx, shX, shY, elbX, elbY, 3.8, '#8da86e');
+    pxCapsule(ctx, elbX, elbY, fistX, fistY, 3.6, '#b5cf91');
+    pxCircle(ctx, fistX + 2, fistY, 3.8, '#fad2b4');
   }
 }
 
+/**
+ * 32-bit Hi-Bit 96x112 Enemy & Named Boss Sprites!
+ */
 function drawEnemyFrame(
   ctx: CanvasRenderingContext2D,
   kind: EnemyKind,
   pose: EnemyPose,
 ): void {
   const pal = ENEMY_PALETTES[kind];
-  const cx = 24;
-  const baseY = 50;
+  const cx = 48;
+  const baseY = 100;
   const belly = pal.belly ?? 0;
 
   if (pose === 'knockdown') {
-    pxRect(ctx, 6, baseY - 10, 12, 7, pal.pants);
-    pxRect(ctx, 3, baseY - 9, 5, 5, pal.shoes);
-    pxRect(ctx, 18, baseY - 12 - Math.floor(belly / 2), 14, 10 + Math.floor(belly / 2), pal.top);
-    pxRect(ctx, 32, baseY - 12, 9, 8, pal.skin);
-    if (!pal.bald) pxRect(ctx, 35, baseY - 15, 7, 5, pal.hair);
+    pxCapsule(ctx, 14, baseY - 10, 38, baseY - 12, 5.5, pal.pants);
+    pxEllipse(ctx, 10, baseY - 10, 6, 4, pal.shoes);
+    pxEllipse(ctx, 50, baseY - 13 - belly * 0.4, 15 + belly * 0.5, 10 + belly * 0.4, pal.top);
+    pxCircle(ctx, 71, baseY - 15, 9.5, pal.skin);
+    if (pal.afro) {
+      pxCircle(ctx, 77, baseY - 18, 11, pal.hair);
+    } else if (!pal.bald) {
+      pxEllipse(ctx, 74, baseY - 20, 8, 5, pal.hair);
+    }
     return;
   }
 
   let bobY = 0;
   let leanX = 0;
-  let lLegX = cx - 5;
-  let rLegX = cx + 1;
+  let bFootX = cx - 9;
+  let fFootX = cx + 8;
+  let bKneeX = cx - 7;
+  let fKneeX = cx + 6;
 
   if (pose === 'walk0') {
-    bobY = -1;
-    lLegX = cx - 7;
-    rLegX = cx + 3;
+    bobY = -2;
+    bKneeX = cx - 10;
+    bFootX = cx - 15;
+    fKneeX = cx + 10;
+    fFootX = cx + 14;
   } else if (pose === 'walk1') {
-    bobY = 0;
-    lLegX = cx + 2;
-    rLegX = cx - 6;
-  } else if (pose === 'windup') {
-    leanX = -3;
-    bobY = 1;
-  } else if (pose === 'attack') {
-    leanX = 4;
-  } else if (pose === 'hurt' || pose === 'special') {
-    leanX = -3;
     bobY = -1;
+    bKneeX = cx + 8;
+    bFootX = cx + 12;
+    fKneeX = cx - 9;
+    fFootX = cx - 13;
+  } else if (pose === 'windup') {
+    leanX = -6;
+    bobY = 2;
+  } else if (pose === 'attack') {
+    leanX = 8;
+    bobY = -1;
+  } else if (pose === 'hurt' || pose === 'special') {
+    leanX = -6;
+    bobY = -2;
   }
 
-  const ty = baseY - 30 + bobY;
+  const ty = baseY - 60 + bobY;
   const tx = cx + leanX;
+  const hipY = ty + 30;
 
   // --- LEGS ---
-  pxRect(ctx, lLegX, baseY - 14, 5, 11, pal.pantsShade);
-  pxRect(ctx, lLegX, baseY - 3, 6, 3, pal.shoes);
-  pxRect(ctx, rLegX, baseY - 14, 5, 11, pal.pants);
-  pxRect(ctx, rLegX, baseY - 3, 6, 3, pal.shoes);
+  pxCapsule(ctx, tx - 5, hipY, bKneeX, baseY - 16, 5.2, pal.pantsShade);
+  pxCapsule(ctx, bKneeX, baseY - 16, bFootX, baseY - 4, 4.5, pal.pantsShade);
+  pxEllipse(ctx, bFootX + 2, baseY - 3, 7, 3.5, pal.shoes);
 
-  // --- TORSO ---
-  const tw = 12 + belly;
-  const leftTorso = tx - Math.floor(tw / 2);
-  pxRect(ctx, leftTorso, ty, tw, 17, pal.top);
-  pxRect(ctx, leftTorso, ty, 3, 16, pal.topShade);
-  // Puffer vest ribs for Snack Mom
-  if (kind === 'boss_snack_mom') {
-    pxRect(ctx, leftTorso + 1, ty + 4, tw - 2, 1, '#8f1919');
-    pxRect(ctx, leftTorso + 1, ty + 8, tw - 2, 1, '#8f1919');
-    pxRect(ctx, leftTorso + 1, ty + 12, tw - 2, 1, '#8f1919');
-    pxRect(ctx, leftTorso - 2, ty + 2, 3, 10, pal.topAccent); // black sleeve
-  } else if (pal.tie) {
-    // Formal suit lapel + tie for Dean
-    pxRect(ctx, tx - 1, ty, 4, 8, pal.topAccent);
-    pxRect(ctx, tx, ty + 1, 2, 10, pal.tie);
-  } else if (kind === 'boss_principal') {
-    // Zhongshan buttons
-    pxDot(ctx, tx + 1, ty + 3, '#ffd166');
-    pxDot(ctx, tx + 1, ty + 7, '#ffd166');
-    pxDot(ctx, tx + 1, ty + 11, '#ffd166');
+  pxCapsule(ctx, tx + 4, hipY, fKneeX, baseY - 16, 5.4, pal.pants);
+  pxCapsule(ctx, fKneeX, baseY - 16, fFootX, baseY - 4, 4.6, pal.pants);
+  pxEllipse(ctx, fFootX + 2, baseY - 3, 7.5, 3.5, pal.shoes);
+
+  // --- TORSO (Custom silhouettes per Boss!) ---
+  const rx = 12 + belly;
+  if (belly >= 4) {
+    // Round, imposing heavy silhouette (Snack Mom, Blame Dad, Complaint Dad, Dean, Principal)
+    pxEllipse(ctx, tx, ty + 15, rx, 17, pal.top);
+    pxEllipse(ctx, tx - 4, ty + 16, rx - 3, 15, pal.topShade);
+    pxEllipse(ctx, tx + 2, ty + 14, rx - 2, 15, pal.top);
   } else {
-    pxRect(ctx, tx + Math.floor(tw / 2) - 3, ty + 1, 2, 13, pal.topAccent);
+    // Slim / tailored silhouette (Group Mom, Form Director, Minions)
+    pxPoly(
+      ctx,
+      [
+        [tx - 12, ty + 2],
+        [tx + 12, ty + 2],
+        [tx + 10, ty + 30],
+        [tx - 10, ty + 30],
+      ],
+      pal.top,
+    );
+    pxPoly(
+      ctx,
+      [
+        [tx - 12, ty + 2],
+        [tx - 4, ty + 3],
+        [tx - 5, ty + 30],
+        [tx - 10, ty + 30],
+      ],
+      pal.topShade,
+    );
   }
 
-  // --- HEAD ---
-  const hx = tx - 4;
+  // Signature Outfit Details!
+  if (kind === 'boss_snack_mom') {
+    // Quilted horizontal puffer ribs + center zipper + black inner hoodie
+    for (let y = ty + 7; y <= ty + 25; y += 6) {
+      pxRect(ctx, tx - rx + 2, y, rx * 2 - 4, 2, '#8f1818');
+    }
+    pxRect(ctx, tx + 1, ty + 2, 2, 28, '#262630');
+    pxEllipse(ctx, tx - rx + 1, ty + 10, 4, 8, pal.topAccent); // black sleeve shoulder
+  } else if (kind === 'boss_blame_dad') {
+    // Tracksuit zipper + white sporty sleeve stripe
+    pxRect(ctx, tx + 2, ty + 2, 2, 28, '#1a2b45');
+    pxRect(ctx, tx - rx + 4, ty + 6, 3, 18, pal.topAccent);
+  } else if (kind === 'boss_dean') {
+    // Crisp formal suit V-shirt & diagonal navy tie!
+    pxPoly(
+      ctx,
+      [
+        [tx - 4, ty + 1],
+        [tx + 7, ty + 1],
+        [tx + 2, ty + 17],
+      ],
+      pal.topAccent,
+    );
+    pxRect(ctx, tx + 1, ty + 3, 3, 16, pal.tie ?? '#2b4299');
+  } else if (kind === 'boss_principal') {
+    // Zhongshan suit collar + 4 shiny gold buttons + pocket badge
+    pxRect(ctx, tx - 5, ty - 1, 12, 4, '#182036');
+    for (let by = ty + 6; by <= ty + 24; by += 6) {
+      pxCircle(ctx, tx + 3, by, 1.5, pal.topAccent);
+    }
+    pxRect(ctx, tx - 7, ty + 9, 5, 3, '#e63946'); // school badge!
+  } else if (kind === 'boss_form_director') {
+    // Crisp white shirt collar + chest pocket with red pen
+    pxRect(ctx, tx - 4, ty, 10, 3, '#ffffff');
+    pxRect(ctx, tx - 6, ty + 10, 6, 6, '#4187ba');
+    pxRect(ctx, tx - 4, ty + 8, 2, 4, '#e63946'); // red grading pen
+  } else if (kind === 'boss_complaint_dad') {
+    // Open khaki jacket showing dark shirt underneath
+    pxRect(ctx, tx - 1, ty + 2, 6, 26, '#2f2b2b');
+  }
+
+  // --- HEAD & SIGNATURE HAIRSTYLES ---
+  const hx = tx + 1;
   const hy = ty - 12;
 
   if (pal.afro) {
-    // Iconic curly afro for Snack Mom
-    pxRect(ctx, hx - 5, hy - 4, 18, 12, pal.hair);
-    pxRect(ctx, hx - 3, hy - 6, 14, 4, pal.hair);
-    pxDot(ctx, hx - 2, hy - 3, '#383038');
-    pxDot(ctx, hx + 6, hy - 4, '#383038');
+    // Big fluffy curly afro cloud for Snack Mom!
+    pxCircle(ctx, hx - 9, hy - 6, 9, pal.hair);
+    pxCircle(ctx, hx, hy - 11, 10, pal.hair);
+    pxCircle(ctx, hx + 9, hy - 6, 8.5, pal.hair);
+    pxCircle(ctx, hx - 10, hy + 2, 7.5, pal.hair);
+    pxCircle(ctx, hx - 4, hy - 12, 3, pal.hairHi);
+    pxCircle(ctx, hx + 5, hy - 11, 2.5, pal.hairHi);
   } else if (pal.ponytail) {
-    pxRect(ctx, hx - 5, hy + 1, 5, 9, pal.hairShade); // ponytail
-    pxRect(ctx, hx - 1, hy - 1, 10, 5, pal.hair);
-  } else if (pal.bald) {
-    // Shiny bald dome with side fringe
-    pxRect(ctx, hx, hy, 9, 4, pal.skin);
-    pxRect(ctx, hx + 2, hy + 1, 3, 1, '#fff3e6'); // shiny scalp!
-    pxRect(ctx, hx - 1, hy + 3, 2, 4, pal.hair);
-  } else {
-    pxRect(ctx, hx - 1, hy - 1, 10, 5, pal.hair);
-    pxRect(ctx, hx - 1, hy + 3, 2, 5, pal.hairShade);
+    // Dynamic swaying ponytail for Group Mom / Chat Minion!
+    const sway = pose === 'walk0' || pose === 'attack' ? -5 : 0;
+    pxCapsule(ctx, hx - 9, hy - 3, hx - 17 + sway, hy + 10, 4.2, pal.hairShade);
+    pxCapsule(ctx, hx - 10, hy - 2, hx - 15 + sway, hy + 6, 2.5, pal.hair);
+    pxRect(ctx, hx - 10, hy - 4, 3, 4, '#ffd166'); // hair band
   }
 
-  // Face
-  pxRect(ctx, hx + 1, hy + 3, 8, 8, pal.skin);
-  pxRect(ctx, hx + 1, hy + 9, 7, 2, pal.skinShade);
+  // Rounded head oval
+  pxEllipse(ctx, hx, hy, 10, 10.5, pal.skin);
+  pxEllipse(ctx, hx - 2, hy + 5, 8, 4.5, pal.skinShade);
+  pxEllipse(ctx, hx, hy + 1, 9, 7.5, pal.skin);
 
-  // Glasses
+  if (pal.bald) {
+    // Shiny bald dome with crisp specular highlight + side hair fringe!
+    pxEllipse(ctx, hx + 2, hy - 7, 4, 2, '#fff5e6');
+    pxEllipse(ctx, hx - 9, hy - 1, 3.5, 6, pal.hair);
+  } else if (!pal.afro) {
+    pxEllipse(ctx, hx - 1, hy - 7, 10.5, 6, pal.hair);
+    pxEllipse(ctx, hx + 3, hy - 9, 5, 2, pal.hairHi);
+    pxRect(ctx, hx - 10, hy - 5, 4, 8, pal.hairShade);
+  }
+
+  // Facial Expressions!
   if (pal.glasses) {
-    pxRect(ctx, hx + 4, hy + 5, 5, 3, '#22222c');
-    pxRect(ctx, hx + 5, hy + 6, 3, 1, '#aee1ff');
+    pxRect(ctx, hx + 2, hy - 3, 8, 5, '#1b1022');
+    pxRect(ctx, hx + 3, hy - 2, 6, 3, '#c8f0ff');
+    pxDot(ctx, hx + 4, hy - 2, '#ffffff'); // anime glasses glint!
   } else {
-    pxRect(ctx, hx + 5, hy + 5, 3, 1, '#1c121e'); // angry brow
-    pxDot(ctx, hx + 6, hy + 7, '#1c121e');
+    pxRect(ctx, hx + 2, hy - 4, 7, 2, '#1b1022'); // thick angry brow
+    pxRect(ctx, hx + 3, hy - 2, 5, 3.5, '#ffffff');
+    pxRect(ctx, hx + 5, hy - 2, 3, 3.5, '#1b1022');
   }
-  // Shouting mouth
+
+  // Mouth (shouting angrily on windup/attack!)
   if (pose === 'attack' || pose === 'windup' || pose === 'hurt') {
-    pxRect(ctx, hx + 5, hy + 9, 3, 2, '#992222');
+    pxEllipse(ctx, hx + 5, hy + 5, 3.5, 3, '#a62626');
+    pxRect(ctx, hx + 3, hy + 3, 4, 1.5, '#ffffff'); // shouting teeth
   } else {
-    pxRect(ctx, hx + 5, hy + 9, 3, 1, '#7a3b3b');
+    pxRect(ctx, hx + 4, hy + 5, 4, 2, '#8a3d3d');
   }
 
-  // --- SPECIAL VICTIM OVERLAYS (Iconic video moments!) ---
+  // --- SPECIAL VICTIM OVERLAYS (Iconic video scenes in 32-bit Hi-Bit!) ---
   if (pose === 'special' && kind === 'boss_snack_mom') {
-    // Giant colorful Snack Box stuck over her head!
-    pxRect(ctx, hx - 4, hy - 7, 17, 15, '#e63946');
-    pxRect(ctx, hx - 2, hy - 5, 13, 11, '#ffd166');
-    pxRect(ctx, hx, hy - 3, 9, 5, '#4cc9f0');
-    pxRect(ctx, hx + 1, hy - 2, 7, 3, '#ffffff');
-    pxRect(ctx, hx - 5, hy + 7, 19, 2, '#c9975b'); // cardboard flaps
+    // Detailed colorful "大零食箱" cardboard box jammed over her head!
+    pxRect(ctx, hx - 14, hy - 18, 28, 25, '#e63946');
+    pxRect(ctx, hx - 11, hy - 15, 22, 19, '#ffd166');
+    pxRect(ctx, hx - 8, hy - 12, 16, 10, '#4cc9f0');
+    pxRect(ctx, hx - 6, hy - 10, 12, 5, '#ffffff');
+    pxPoly(
+      ctx,
+      [
+        [hx - 17, hy + 7],
+        [hx + 17, hy + 7],
+        [hx + 14, hy + 11],
+        [hx - 14, hy + 11],
+      ],
+      '#c9935b',
+    );
   } else if (pose === 'special' && kind === 'boss_group_mom') {
-    // Wide yellow duct tape slapped over her mouth!
-    pxRect(ctx, hx, hy + 7, 11, 4, '#ffd43b');
-    pxRect(ctx, hx + 1, hy + 8, 9, 1, '#fff3bf');
+    // Wide glossy yellow duct tape slapped over her mouth!
+    pxRect(ctx, hx - 2, hy + 2, 16, 7, '#ffd43b');
+    pxRect(ctx, hx, hy + 4, 12, 2, '#fff3bf');
+    pxDot(ctx, hx + 3, hy + 1, '#7bdff2'); // shocked tear drop!
   }
 
-  // --- ARMS & PROPS ---
+  // --- ARMS & SIGNATURE PROPS ---
+  const shX = tx + 6;
+  const shY = ty + 7;
   if (pose === 'attack') {
-    pxRect(ctx, tx + 4, ty + 3, 12, 4, pal.top);
-    pxRect(ctx, tx + 15, ty + 3, 4, 4, pal.skin);
+    pxCapsule(ctx, shX, shY, shX + 22, shY + 1, 4.5, pal.top);
+    pxCircle(ctx, shX + 26, shY + 1, 5, pal.skin);
+    pxArcSmear(ctx, shX + 12, shY + 1, 22, 16, -35, 35, '#ff758f');
   } else if (pose === 'windup') {
-    pxRect(ctx, tx - 8, ty + 1, 6, 5, pal.topShade);
-    pxRect(ctx, tx - 10, ty, 4, 4, pal.skin);
+    pxCapsule(ctx, tx - 6, shY, tx - 18, shY - 6, 4.5, pal.topShade);
+    pxCircle(ctx, tx - 21, shY - 7, 4.8, pal.skin);
   } else {
-    pxRect(ctx, tx + 3, ty + 4, 6, 7, pal.topShade);
-    pxRect(ctx, tx + 6, ty + 9, 4, 3, pal.skin);
+    pxCapsule(ctx, shX, shY, shX + 7, shY + 11, 4.2, pal.topShade);
+    pxCircle(ctx, shX + 9, shY + 13, 4.2, pal.skin);
   }
 
-  // Held props
-  if (pal.prop === 'phone' && pose !== 'hurt' && pose !== 'special') {
-    pxRect(ctx, tx + 9, ty - 2, 5, 8, '#1e1e26');
-    pxRect(ctx, tx + 10, ty - 1, 3, 6, '#e8f6ff'); // bright glowing screen!
+  // Detailed held props
+  if ((pal.prop === 'phone' || pal.prop === 'recPhone') && pose !== 'hurt' && pose !== 'special') {
+    pxRect(ctx, shX + 9, ty - 8, 9, 15, '#1e1e28');
+    pxRect(ctx, shX + 11, ty - 6, 5, 11, '#e8f6ff'); // glowing screen
+    if (pal.prop === 'recPhone') {
+      pxCircle(ctx, shX + 13, ty - 3, 1.5, '#ff2a4b'); // blinking REC red dot!
+    } else {
+      pxRect(ctx, shX + 12, ty - 3, 3, 3, '#52b788'); // WeChat green bubble!
+    }
   } else if (pal.prop === 'papers' && pose !== 'hurt' && pose !== 'special') {
-    // Towering stack of white forms (Form Director!)
-    const stackH = kind === 'boss_form_director' ? 24 : 11;
-    pxRect(ctx, tx + 7, ty + 10 - stackH, 9, stackH, '#f8f9fa');
-    for (let y = ty + 10 - stackH + 2; y < ty + 10; y += 3) {
-      pxRect(ctx, tx + 7, y, 9, 1, '#ced4da');
+    const stackH = kind === 'boss_form_director' ? 46 : 22;
+    const tilt = pose === 'walk0' ? 2 : pose === 'walk1' ? -1 : 0;
+    pxRect(ctx, shX + 8 + tilt, ty + 16 - stackH, 17, stackH, '#f8f9fa');
+    for (let y = ty + 16 - stackH + 4; y < ty + 16; y += 5) {
+      pxRect(ctx, shX + 8 + tilt, y, 17, 1.5, '#ced4da');
     }
   } else if (pal.prop === 'report' && pose !== 'hurt') {
-    // Principal waving exam score report
-    pxRect(ctx, tx + 9, ty - 8, 8, 11, '#ffffff');
-    pxRect(ctx, tx + 10, ty - 6, 5, 1, '#e63946');
-    pxRect(ctx, tx + 10, ty - 3, 6, 1, '#495057');
-    pxRect(ctx, tx + 10, ty - 1, 4, 1, '#495057');
+    // Principal waving exam score report with bold red X!
+    pxRect(ctx, shX + 10, ty - 18, 15, 20, '#ffffff');
+    pxRect(ctx, shX + 12, ty - 15, 11, 2, '#e63946');
+    pxRect(ctx, shX + 12, ty - 10, 9, 2, '#495057');
+    pxRect(ctx, shX + 12, ty - 6, 10, 2, '#495057');
+    pxRect(ctx, shX + 16, ty - 3, 5, 3, '#e63946');
   }
 }
 
@@ -556,6 +888,7 @@ export class SpriteBank {
   private bakePlayerSprites(): Record<PlayerPose, BakedSprite> {
     const poses: PlayerPose[] = [
       'idle',
+      'idle1',
       'walk0',
       'walk1',
       'walk2',
@@ -576,7 +909,7 @@ export class SpriteBank {
     ];
     const map = {} as Record<PlayerPose, BakedSprite>;
     for (const p of poses) {
-      map[p] = bakeSprite(48, 56, 24, 50, (ctx) => drawTeacherFrame(ctx, p));
+      map[p] = bakeSprite(96, 112, 48, 100, (ctx) => drawTeacherFrame(ctx, p), true, 2);
     }
     return map;
   }
@@ -597,7 +930,7 @@ export class SpriteBank {
     for (const k of kinds) {
       const m = {} as Record<EnemyPose, BakedSprite>;
       for (const p of poses) {
-        m[p] = bakeSprite(48, 56, 24, 50, (ctx) => drawEnemyFrame(ctx, k, p));
+        m[p] = bakeSprite(96, 112, 48, 100, (ctx) => drawEnemyFrame(ctx, k, p), true, 2);
       }
       result[k] = m;
     }
@@ -607,11 +940,11 @@ export class SpriteBank {
   private bakeWeaponIcons(): Record<WeaponId, BakedSprite> {
     return {
       fists: bakeSprite(20, 20, 10, 10, (ctx) => {
-        pxRect(ctx, 5, 6, 10, 8, '#f8cfb0');
+        pxEllipse(ctx, 10, 11, 5.5, 4.5, '#fad2b4');
         pxRect(ctx, 5, 5, 3, 4, '#ffe5c8');
         pxRect(ctx, 8, 5, 3, 4, '#ffe5c8');
         pxRect(ctx, 11, 5, 3, 4, '#ffe5c8');
-        pxRect(ctx, 4, 9, 4, 4, '#e3ad86');
+        pxRect(ctx, 4, 10, 4, 4, '#e3ad86');
       }),
       snackBox: bakeSprite(20, 20, 10, 10, (ctx) => {
         pxRect(ctx, 3, 4, 14, 12, '#e63946');
@@ -626,116 +959,159 @@ export class SpriteBank {
         pxRect(ctx, 6, 14, 8, 1, '#495057');
       }),
       ductTape: bakeSprite(20, 20, 10, 10, (ctx) => {
-        pxRect(ctx, 3, 5, 14, 10, '#ffd43b');
-        pxRect(ctx, 5, 7, 10, 6, '#e09f1f');
-        pxRect(ctx, 7, 8, 6, 4, '#2b2030');
+        pxEllipse(ctx, 10, 10, 7, 5, '#ffd43b');
+        pxEllipse(ctx, 10, 10, 5, 3, '#e09f1f');
+        pxEllipse(ctx, 10, 10, 3, 2, '#2b2030');
       }),
       giantPointer: bakeSprite(20, 20, 10, 10, (ctx) => {
-        for (let i = 0; i < 14; i++) {
-          pxRect(ctx, 3 + i, 15 - i, 3, 3, i > 9 ? '#e8b374' : '#c98842');
-        }
-        pxRect(ctx, 14, 3, 3, 3, '#ffe5b8');
+        pxCapsule(ctx, 4, 16, 16, 4, 2, '#c98842');
+        pxCapsule(ctx, 12, 8, 16, 4, 1.5, '#ffe5b8');
       }),
     };
   }
 
   private bakeDuckBadge(): BakedSprite {
-    return bakeSprite(18, 18, 9, 9, (ctx) => {
-      pxRect(ctx, 4, 8, 10, 6, '#ffd43b');
-      pxRect(ctx, 5, 4, 7, 5, '#ffe066');
-      pxRect(ctx, 11, 6, 4, 2, '#ff7b00'); // beak
-      pxDot(ctx, 9, 6, '#1c121e'); // eye
-      pxRect(ctx, 5, 3, 6, 2, '#22222c'); // little cap!
+    return bakeSprite(24, 24, 12, 12, (ctx) => {
+      pxEllipse(ctx, 11, 15, 7, 5, '#ffd43b');
+      pxCircle(ctx, 11, 9, 5, '#ffe066');
+      pxRect(ctx, 15, 9, 5, 3, '#ff7b00'); // beak
+      pxCircle(ctx, 12, 8, 1.2, '#1b1022'); // eye
+      pxDot(ctx, 12, 7, '#ffffff');
+      pxEllipse(ctx, 10, 5, 5, 2, '#22222c'); // cute cap
     });
   }
 
   private bakeTrashBin(stuffed: boolean): BakedSprite {
-    return bakeSprite(34, 48, 17, 46, (ctx) => {
-      if (stuffed) {
-        // Complaint Dad's two legs sticking straight up out of the green bin!
-        pxRect(ctx, 9, 4, 5, 16, '#2b2d36');
-        pxRect(ctx, 19, 6, 5, 14, '#2b2d36');
-        pxRect(ctx, 8, 2, 7, 3, '#3d281f'); // left shoe
-        pxRect(ctx, 18, 4, 7, 3, '#3d281f'); // right shoe
-      }
-      // Big municipal green school trash bin
-      pxRect(ctx, 5, 18, 24, 4, '#2b9348'); // rim
-      pxRect(ctx, 7, 22, 20, 22, '#25803e'); // body
-      pxRect(ctx, 10, 24, 2, 18, '#38b058'); // vertical ribs
-      pxRect(ctx, 16, 24, 2, 18, '#38b058');
-      pxRect(ctx, 22, 24, 2, 18, '#1b632f');
-      pxRect(ctx, 8, 44, 4, 3, '#1e1e24'); // wheel
-      pxRect(ctx, 22, 44, 4, 3, '#1e1e24');
-    });
+    return bakeSprite(
+      68,
+      96,
+      34,
+      92,
+      (ctx) => {
+        if (stuffed) {
+          // Complaint Dad's kicking legs sticking straight up out of the green bin!
+          pxCapsule(ctx, 24, 38, 22, 12, 5, '#2b2d36');
+          pxCapsule(ctx, 44, 38, 46, 15, 5, '#2b2d36');
+          pxEllipse(ctx, 20, 9, 7, 4, '#3d281f');
+          pxEllipse(ctx, 48, 12, 7, 4, '#3d281f');
+        }
+        // Detailed green municipal school bin
+        pxRect(ctx, 10, 36, 48, 8, '#2b9348');
+        pxRect(ctx, 10, 36, 48, 3, '#52b788');
+        pxPoly(
+          ctx,
+          [
+            [14, 44],
+            [54, 44],
+            [50, 88],
+            [18, 88],
+          ],
+          '#25803e',
+        );
+        pxRect(ctx, 22, 48, 4, 36, '#38b058');
+        pxRect(ctx, 32, 48, 4, 36, '#38b058');
+        pxRect(ctx, 42, 48, 4, 36, '#1b632f');
+        pxCircle(ctx, 20, 90, 4, '#1e1e26');
+        pxCircle(ctx, 48, 90, 4, '#1e1e26');
+      },
+      true,
+      2,
+    );
   }
 
   private bakeColleague(mode: 'shocked' | 'clap0' | 'clap1'): BakedSprite {
-    return bakeSprite(26, 40, 13, 38, (ctx) => {
-      pxRect(ctx, 8, 25, 4, 12, '#2b3245');
-      pxRect(ctx, 14, 25, 4, 12, '#2b3245');
-      pxRect(ctx, 7, 13, 12, 13, mode === 'shocked' ? '#5e81ac' : '#4a7c59');
-      pxRect(ctx, 8, 3, 10, 10, '#f4c7a1');
-      pxRect(ctx, 7, 2, 12, 4, '#2e2426');
-      pxRect(ctx, 9, 6, 3, 2, '#1c121e'); // glasses
-      pxRect(ctx, 14, 6, 3, 2, '#1c121e');
-      if (mode === 'shocked') {
-        pxRect(ctx, 11, 10, 3, 3, '#a82828'); // O mouth
-        pxRect(ctx, 5, 14, 3, 7, '#f4c7a1'); // hands on cheeks
-      } else {
-        const yOff = mode === 'clap0' ? 0 : -4;
-        pxRect(ctx, 5, 10 + yOff, 3, 6, '#f4c7a1');
-        pxRect(ctx, 18, 10 + yOff, 3, 6, '#f4c7a1');
-      }
-    });
+    return bakeSprite(
+      52,
+      80,
+      26,
+      76,
+      (ctx) => {
+        pxCapsule(ctx, 21, 52, 20, 72, 4, '#2b3245');
+        pxCapsule(ctx, 31, 52, 32, 72, 4, '#2b3245');
+        pxPoly(
+          ctx,
+          [
+            [15, 28],
+            [37, 28],
+            [35, 54],
+            [17, 54],
+          ],
+          mode === 'shocked' ? '#5e81ac' : '#4a7c59',
+        );
+        pxCircle(ctx, 26, 17, 9, '#f5c9a4');
+        pxEllipse(ctx, 26, 11, 10, 5.5, '#2e2426');
+        // Glasses
+        pxRect(ctx, 19, 15, 6, 4, '#1b1022');
+        pxRect(ctx, 27, 15, 6, 4, '#1b1022');
+        pxRect(ctx, 20, 16, 4, 2, '#d0f4ff');
+        pxRect(ctx, 28, 16, 4, 2, '#d0f4ff');
+        if (mode === 'shocked') {
+          pxCircle(ctx, 26, 22, 2.5, '#a82828'); // shocked O mouth!
+          pxCircle(ctx, 16, 23, 3.5, '#f5c9a4'); // hands on cheeks
+          pxCircle(ctx, 36, 23, 3.5, '#f5c9a4');
+        } else {
+          const yOff = mode === 'clap0' ? 0 : -6;
+          pxCapsule(ctx, 16, 32, 12, 22 + yOff, 3.5, '#f5c9a4');
+          pxCapsule(ctx, 36, 32, 40, 22 + yOff, 3.5, '#f5c9a4');
+          pxRect(ctx, 23, 21, 6, 2.5, '#c94c4c'); // big smile!
+        }
+      },
+      true,
+      2,
+    );
   }
 
   private bakeGuard(salute: boolean): BakedSprite {
-    return bakeSprite(32, 50, 16, 48, (ctx) => {
-      pxRect(ctx, 11, 33, 4, 14, '#1d2842');
-      pxRect(ctx, 17, 33, 4, 14, '#1d2842');
-      pxRect(ctx, 9, 17, 14, 17, '#27385c');
-      // High-vis reflective vest stripes!
-      pxRect(ctx, 10, 20, 12, 3, '#caff66');
-      pxRect(ctx, 10, 26, 12, 3, '#caff66');
-      // Head + Security cap
-      pxRect(ctx, 11, 7, 10, 10, '#f0be96');
-      pxRect(ctx, 9, 4, 14, 4, '#1b2640');
-      pxRect(ctx, 14, 5, 4, 2, '#ffd166'); // cap badge
-      pxDot(ctx, 13, 11, '#1c121e');
-      pxDot(ctx, 18, 11, '#1c121e');
-      if (salute) {
-        pxRect(ctx, 21, 9, 5, 3, '#27385c');
-        pxRect(ctx, 19, 7, 3, 3, '#f0be96');
-      } else {
-        pxRect(ctx, 7, 19, 3, 10, '#1d2842');
-        pxRect(ctx, 22, 19, 3, 10, '#1d2842');
-      }
-    });
+    return bakeSprite(
+      64,
+      100,
+      32,
+      96,
+      (ctx) => {
+        pxCapsule(ctx, 26, 66, 25, 92, 4.5, '#1d2842');
+        pxCapsule(ctx, 38, 66, 39, 92, 4.5, '#1d2842');
+        pxEllipse(ctx, 32, 50, 14, 17, '#27385c');
+        // Reflective high-vis vest stripes
+        pxRect(ctx, 20, 41, 24, 5, '#caff66');
+        pxRect(ctx, 20, 52, 24, 5, '#caff66');
+        pxCircle(ctx, 32, 24, 9.5, '#f0be96');
+        pxEllipse(ctx, 32, 15, 13, 4.5, '#1b2640'); // security cap
+        pxRect(ctx, 29, 13, 6, 3, '#ffd166');
+        pxDot(ctx, 28, 24, '#1b1022');
+        pxDot(ctx, 36, 24, '#1b1022');
+        if (salute) {
+          pxCapsule(ctx, 43, 38, 48, 24, 4, '#27385c');
+          pxCapsule(ctx, 48, 24, 40, 17, 3.5, '#f0be96');
+        } else {
+          pxCapsule(ctx, 18, 38, 16, 56, 4, '#1d2842');
+          pxCapsule(ctx, 46, 38, 48, 56, 4, '#1d2842');
+        }
+      },
+      true,
+      2,
+    );
   }
 
   private bakePickups(): Record<PickupKind, BakedSprite> {
     return {
-      // 枸杞保温杯 (Heals HP!)
       thermos: bakeSprite(20, 22, 10, 19, (ctx) => {
-        pxRect(ctx, 7, 3, 6, 3, '#ced4da'); // steel cap
-        pxRect(ctx, 6, 6, 8, 12, '#e63946'); // red goji thermos body!
-        pxRect(ctx, 7, 7, 2, 10, '#ff858d'); // glossy highlight
-        pxRect(ctx, 6, 15, 8, 3, '#a4161a'); // base
-        pxDot(ctx, 10, 10, '#ffe066'); // goji badge
+        pxRect(ctx, 7, 3, 6, 3, '#ced4da');
+        pxRect(ctx, 6, 6, 8, 12, '#e63946');
+        pxRect(ctx, 7, 7, 2, 10, '#ff858d');
+        pxRect(ctx, 6, 15, 8, 3, '#a4161a');
+        pxDot(ctx, 10, 10, '#ffe066');
       }),
-      // 冰美式 (Speed + Attack Haste!)
       coffee: bakeSprite(20, 22, 10, 19, (ctx) => {
-        pxRect(ctx, 11, 2, 2, 6, '#52b788'); // green straw
-        pxRect(ctx, 5, 6, 10, 2, '#f8f9fa'); // cup lid
-        pxRect(ctx, 6, 8, 8, 10, '#5c3317'); // dark iced americano
-        pxRect(ctx, 7, 9, 3, 3, '#b8e1ff'); // ice cubes!
+        pxRect(ctx, 11, 2, 2, 6, '#52b788');
+        pxRect(ctx, 5, 6, 10, 2, '#f8f9fa');
+        pxRect(ctx, 6, 8, 8, 10, '#5c3317');
+        pxRect(ctx, 7, 9, 3, 3, '#b8e1ff');
         pxRect(ctx, 11, 10, 2, 2, '#d8f3ff');
-        pxRect(ctx, 6, 13, 8, 3, '#e9c46a'); // paper sleeve
+        pxRect(ctx, 6, 13, 8, 3, '#e9c46a');
       }),
-      // 粉笔盒 (Instant Rage + Score!)
       chalk: bakeSprite(20, 22, 10, 19, (ctx) => {
-        pxRect(ctx, 4, 8, 12, 10, '#2a9d8f'); // classic green chalk box
-        pxRect(ctx, 5, 9, 10, 3, '#e9f5db'); // white chalk sticks peeking out
+        pxRect(ctx, 4, 8, 12, 10, '#2a9d8f');
+        pxRect(ctx, 5, 9, 10, 3, '#e9f5db');
         pxRect(ctx, 6, 6, 2, 4, '#ffffff');
         pxRect(ctx, 9, 5, 2, 5, '#ffd166');
         pxRect(ctx, 12, 6, 2, 4, '#ff758f');
@@ -746,22 +1122,19 @@ export class SpriteBank {
   private bakeWaterCooler(broken: boolean): BakedSprite {
     return bakeSprite(28, 52, 14, 49, (ctx) => {
       if (broken) {
-        // Knocked over cooler + water puddle!
-        pxRect(ctx, 2, 43, 24, 5, '#4cc9f0');
+        pxEllipse(ctx, 14, 45, 12, 3, '#4cc9f0');
         pxRect(ctx, 6, 36, 16, 10, '#ced4da');
         pxRect(ctx, 18, 34, 8, 7, '#7bdff2');
         return;
       }
-      // Big blue water jug on top
       pxRect(ctx, 7, 4, 14, 15, '#7bdff2');
-      pxRect(ctx, 9, 6, 3, 10, '#d0f4ff'); // highlight
+      pxRect(ctx, 9, 6, 3, 10, '#d0f4ff');
       pxRect(ctx, 9, 2, 10, 3, '#48cae4');
-      // Dispenser cabinet
       pxRect(ctx, 5, 19, 18, 30, '#e9ecef');
       pxRect(ctx, 5, 19, 4, 30, '#ced4da');
-      pxRect(ctx, 8, 25, 12, 8, '#343a40'); // tap recess
-      pxRect(ctx, 10, 27, 3, 3, '#e63946'); // hot tap
-      pxRect(ctx, 15, 27, 3, 3, '#3a86ff'); // cold tap
+      pxRect(ctx, 8, 25, 12, 8, '#343a40');
+      pxRect(ctx, 10, 27, 3, 3, '#e63946');
+      pxRect(ctx, 15, 27, 3, 3, '#3a86ff');
     });
   }
 
@@ -775,8 +1148,8 @@ export class SpriteBank {
       pxRect(ctx, 4, 7, 20, 20, '#c9935b');
       pxRect(ctx, 4, 7, 4, 20, '#9e6b3b');
       pxRect(ctx, 4, 7, 20, 4, '#e3b682');
-      pxRect(ctx, 11, 7, 6, 20, '#ffd166'); // packing tape stripe!
-      pxRect(ctx, 6, 14, 5, 4, '#e63946'); // fragile label
+      pxRect(ctx, 11, 7, 6, 20, '#ffd166');
+      pxRect(ctx, 6, 14, 5, 4, '#e63946');
     });
   }
 }

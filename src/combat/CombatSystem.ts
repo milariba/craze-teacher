@@ -28,6 +28,7 @@ export class CombatSystem {
   public perfectDodgeSlowTimer = 0;
   public cutInText: string | null = null;
   public cutInSub: string | null = null;
+  public cutInBossKind: Enemy['kind'] | null = null;
   public cutInTimer = 0;
   private lastMilestone = 0;
   private nextItemId = 1;
@@ -42,6 +43,7 @@ export class CombatSystem {
     this.perfectDodgeSlowTimer = 0;
     this.cutInText = null;
     this.cutInSub = null;
+    this.cutInBossKind = null;
     this.cutInTimer = 0;
     this.lastMilestone = 0;
   }
@@ -196,6 +198,7 @@ export class CombatSystem {
       if (this.cutInTimer === 0) {
         this.cutInText = null;
         this.cutInSub = null;
+        this.cutInBossKind = null;
       }
     }
 
@@ -589,7 +592,8 @@ export class CombatSystem {
     if (target.isBoss) {
       this.cutInText = target.profile.finisherLabel.split(' ')[0] + '！';
       this.cutInSub = `班主任专属处决 · ${target.profile.name}`;
-      this.cutInTimer = 0.72;
+      this.cutInBossKind = target.kind;
+      this.cutInTimer = 0.78;
     }
 
     if (target.state !== 'trashed') {

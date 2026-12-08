@@ -1,6 +1,7 @@
 /**
- * Offscreen pixel canvas utilities for crisp 16-bit arcade sprite baking.
- * Supports pixel-grid drawing, automatic 1px dark outline generation,
+ * Offscreen pixel canvas utilities for crisp 32-bit Hi-Bit arcade sprite baking.
+ * Provides integer-locked organic primitives (ellipses, articulated limb capsules,
+ * tapered polygons, combat smear arcs), warm-dark 1px pixel outlines,
  * horizontal flip caching, and white hit-flash variants.
  */
 
@@ -11,8 +12,12 @@ export interface BakedSprite {
   flashFlipped: HTMLCanvasElement;
   width: number;
   height: number;
-  anchorX: number; // foot center X
-  anchorY: number; // foot bottom Y
+  anchorX: number;
+  anchorY: number;
+  logicalWidth: number;
+  logicalHeight: number;
+  logicalAnchorX: number;
+  logicalAnchorY: number;
 }
 
 export function createPixelCanvas(w: number, h: number): {
@@ -50,11 +55,136 @@ export function pxDot(
 }
 
 /**
+ * Draws a crisp integer-aligned filled pixel ellipse (no anti-aliasing blur!).
+ */
+export function pxEllipse(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  rx: number,
+  ry: number,
+  color: string,
+): void {
+  if (rx <= 0 || ry <= 0) return;
+  ctx.fillStyle = color;
+  const ryi = Math.ceil(ry);
+  const icx = Math.round(cx);
+  const icy = Math.round(cy);
+
+  for (let dy = -ryi; dy <= ryi; dy++) {
+    const ny = dy / ry;
+    if (ny * ny > 1) continue;
+    const span = Math.floor(rx * Math.sqrt(Math.max(0, 1 - ny * ny)));
+    ctx.fillRect(icx - span, icy + dy, span * 2 + 1, 1);
+  }
+}
+
+export function pxCircle(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  r: number,
+  color: string,
+): void {
+  pxEllipse(ctx, cx, cy, r, r, color);
+}
+
+/**
+ * Draws an articulated rounded limb segment (capsule) from (x1,y1) to (x2,y2)
+ * with pixel-crisp rounded joints at both ends — ideal for bent elbows & knees!
+ */
+export function pxCapsule(
+  ctx: CanvasRenderingContext2D,
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  radius: number,
+  color: string,
+): void {
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) * 1.4));
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    pxCircle(ctx, x1 + dx * t, y1 + dy * t, radius, color);
+  }
+}
+
+/**
+ * Draws a crisp pixel-art tapered limb or garment polygon via scanline rasterization.
+ */
+export function pxPoly(
+  ctx: CanvasRenderingContext2D,
+  points: Array<[number, number]>,
+  color: string,
+): void {
+  if (points.length < 3) return;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (const [, y] of points) {
+    if (y < minY) minY = y;
+    if (y > maxY) maxY = y;
+  }
+  const y0 = Math.floor(minY);
+  const y1 = Math.ceil(maxY);
+  ctx.fillStyle = color;
+
+  for (let y = y0; y <= y1; y++) {
+    const sy = y + 0.5;
+    const xs: number[] = [];
+    for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
+      const [xi, yi] = points[i];
+      const [xj, yj] = points[j];
+      if ((yi <= sy && yj > sy) || (yj <= sy && yi > sy)) {
+        xs.push(xi + ((sy - yi) * (xj - xi)) / (yj - yi));
+      }
+    }
+    xs.sort((a, b) => a - b);
+    for (let k = 0; k + 1 < xs.length; k += 2) {
+      const lx = Math.round(xs[k]);
+      const rx = Math.round(xs[k + 1]);
+      if (rx >= lx) ctx.fillRect(lx, y, rx - lx + 1, 1);
+    }
+  }
+}
+
+/**
+ * Draws a punchy arcade combat smear arc (kick wind, uppercut trail, bat whoosh!).
+ */
+export function pxArcSmear(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  rOuter: number,
+  rInner: number,
+  startDeg: number,
+  endDeg: number,
+  color: string,
+): void {
+  ctx.fillStyle = color;
+  const steps = Math.max(12, Math.ceil(Math.abs(endDeg - startDeg) * 0.7));
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const deg = startDeg + (endDeg - startDeg) * t;
+    const rad = (deg * Math.PI) / 180;
+    // Taper arc thickness toward the start tail for manga swoosh feel!
+    const thickness = (rOuter - rInner) * Math.sin(t * Math.PI * 0.85 + 0.15);
+    const rMid = rOuter - thickness * 0.5;
+    const radialSteps = Math.max(1, Math.ceil(thickness));
+    for (let j = 0; j <= radialSteps; j++) {
+      const r = rMid - thickness * 0.5 + (thickness * j) / radialSteps;
+      ctx.fillRect(Math.round(cx + Math.cos(rad) * r), Math.round(cy + Math.sin(rad) * r), 1, 1);
+    }
+  }
+}
+
+/**
  * Adds a crisp 1px pixel-art dark outline around all opaque pixels.
  */
 export function applyPixelOutline(
   source: HTMLCanvasElement,
-  outlineColor = '#1c121e',
+  outlineColor = '#1b1022',
 ): HTMLCanvasElement {
   const w = source.width;
   const h = source.height;
@@ -103,6 +233,10 @@ export function createWhiteFlash(source: HTMLCanvasElement): HTMLCanvasElement {
   return canvas;
 }
 
+/**
+ * Bakes a sprite at native pixel dimensions (w x h) with optional Hi-Bit density divisor
+ * (e.g., density=2 maps a 96x112 Hi-Bit sprite cleanly onto 48x56 logical game units!).
+ */
 export function bakeSprite(
   w: number,
   h: number,
@@ -110,6 +244,7 @@ export function bakeSprite(
   anchorY: number,
   drawFn: (ctx: CanvasRenderingContext2D) => void,
   withOutline = true,
+  density = 1,
 ): BakedSprite {
   const { canvas, ctx } = createPixelCanvas(w, h);
   drawFn(ctx);
@@ -126,5 +261,9 @@ export function bakeSprite(
     height: h,
     anchorX,
     anchorY,
+    logicalWidth: w / density,
+    logicalHeight: h / density,
+    logicalAnchorX: anchorX / density,
+    logicalAnchorY: anchorY / density,
   };
 }

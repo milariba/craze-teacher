@@ -137,7 +137,8 @@ export class BackgroundRenderer {
     for (let dx = 110; dx < OFFICE_END_X - 180; dx += 240) {
       // Colleague peeking over cubicle
       const bob = Math.sin(time * 4 + dx) > 0 ? 0 : 1;
-      ctx.drawImage(sprites.colleagueShocked.canvas, dx + 26, Z_MIN - 46 + bob);
+      const col = sprites.colleagueShocked;
+      ctx.drawImage(col.canvas, dx + 26, Z_MIN - 46 + bob, col.logicalWidth, col.logicalHeight);
 
       // Cubicle partition
       ctx.fillStyle = '#8b7a82';
@@ -221,7 +222,8 @@ export class BackgroundRenderer {
       ctx.fillStyle = '#2d1e28';
       ctx.fillRect(cx + 6, Z_MIN - 66, 32, 66);
       const bob = Math.sin(time * 5 + cx) > 0 ? 0 : 1;
-      ctx.drawImage(sprites.colleagueShocked.canvas, cx + 10, Z_MIN - 42 + bob);
+      const col = sprites.colleagueShocked;
+      ctx.drawImage(col.canvas, cx + 10, Z_MIN - 42 + bob, col.logicalWidth, col.logicalHeight);
       // Door plaque
       ctx.fillStyle = '#2c5aa0';
       ctx.fillRect(cx + 8, Z_MIN - 84, 28, 10);
@@ -335,14 +337,20 @@ export class BackgroundRenderer {
 
     // Security guard standing outside booth (salutes on victory!)
     const guardSpr = victoryMode ? sprites.guardSalute : sprites.guardIdle;
-    ctx.drawImage(guardSpr.canvas, gateX - 52, Z_MIN - 44);
+    ctx.drawImage(
+      guardSpr.canvas,
+      gateX - 52,
+      Z_MIN - 44,
+      guardSpr.logicalWidth,
+      guardSpr.logicalHeight,
+    );
 
     // Cheering colleagues outside the school gate on victory!
     if (victoryMode) {
       const clap = Math.floor(time * 6) % 2 === 0 ? sprites.colleagueClap0 : sprites.colleagueClap1;
-      ctx.drawImage(clap.canvas, gateX + 54, Z_MIN - 28);
-      ctx.drawImage(clap.flipped, gateX + 92, Z_MIN - 22);
-      ctx.drawImage(clap.canvas, gateX + 124, Z_MIN - 26);
+      ctx.drawImage(clap.canvas, gateX + 54, Z_MIN - 28, clap.logicalWidth, clap.logicalHeight);
+      ctx.drawImage(clap.flipped, gateX + 92, Z_MIN - 22, clap.logicalWidth, clap.logicalHeight);
+      ctx.drawImage(clap.canvas, gateX + 124, Z_MIN - 26, clap.logicalWidth, clap.logicalHeight);
     }
 
     // School Gate Pillar & Retractable Metallic Accordion Gate
@@ -489,8 +497,8 @@ export class BackgroundRenderer {
 
     // Sleepy/cheering colleagues standing near the podium
     const clap = Math.floor(time * 4) % 2 === 0 ? sprites.colleagueClap0 : sprites.colleagueClap1;
-    ctx.drawImage(clap.canvas, px - 42, Z_MIN - 58);
-    ctx.drawImage(clap.flipped, px + 18, Z_MIN - 58);
+    ctx.drawImage(clap.canvas, px - 42, Z_MIN - 58, clap.logicalWidth, clap.logicalHeight);
+    ctx.drawImage(clap.flipped, px + 18, Z_MIN - 58, clap.logicalWidth, clap.logicalHeight);
 
     // Red Athletics Running Track Floor (塑胶跑道!)
     ctx.fillStyle = '#8f3a43';

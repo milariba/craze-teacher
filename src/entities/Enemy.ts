@@ -343,10 +343,10 @@ export class Enemy {
           : spr.flipped;
 
     const scale = this.profile.scale;
-    const drawW = Math.round(spr.width * scale);
-    const drawH = Math.round(spr.height * scale);
-    const drawX = Math.round(this.x - spr.anchorX * scale);
-    const drawY = Math.round(this.z - this.y - spr.anchorY * scale);
+    const drawW = Math.round(spr.logicalWidth * scale);
+    const drawH = Math.round(spr.logicalHeight * scale);
+    const drawX = Math.round(this.x - spr.logicalAnchorX * scale);
+    const drawY = Math.round(this.z - this.y - spr.logicalAnchorY * scale);
     ctx.drawImage(img, drawX, drawY, drawW, drawH);
   }
 
@@ -358,7 +358,7 @@ export class Enemy {
 
     const spr = sprites.enemies[this.kind].idle;
     const scale = this.profile.scale;
-    const drawY = Math.round(this.z - this.y - spr.anchorY * scale);
+    const drawY = Math.round(this.z - this.y - spr.logicalAnchorY * scale);
     const topY = drawY - 4;
     const label = this.profile.name;
 

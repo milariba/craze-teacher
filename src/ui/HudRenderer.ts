@@ -3,6 +3,7 @@ import { EndlessRecord, GameMode, PlayStyle } from '../game/types';
 import { CombatSystem } from '../combat/CombatSystem';
 import { Enemy } from '../entities/Enemy';
 import { Player } from '../entities/Player';
+import { PortraitBank, TeacherMood } from '../graphics/PortraitBank';
 import { SpriteBank } from '../graphics/SpriteBank';
 import { EndlessManager } from '../world/EndlessManager';
 import { StageManager } from '../world/StageManager';
@@ -51,13 +52,25 @@ export class HudRenderer {
       ctx.fillRect(x, 170, 8, 8);
     }
 
-    // Hero pixel teacher doing dynamic kick pose on left, Principal on right!
+    // Hero 32-bit Hi-Bit pixel teacher doing dynamic kick pose on left, Principal on right!
     const heroPose = Math.floor(time * 2.5) % 2 === 0 ? 'kick' : 'punch3';
     const heroSpr = sprites.player[heroPose];
-    ctx.drawImage(heroSpr.canvas, 78, 146, heroSpr.width * 1.45, heroSpr.height * 1.45);
+    ctx.drawImage(
+      heroSpr.canvas,
+      74,
+      128,
+      heroSpr.logicalWidth * 1.48,
+      heroSpr.logicalHeight * 1.48,
+    );
 
     const bossSpr = sprites.enemies.boss_principal.attack;
-    ctx.drawImage(bossSpr.flipped, 336, 146, bossSpr.width * 1.45, bossSpr.height * 1.45);
+    ctx.drawImage(
+      bossSpr.flipped,
+      332,
+      128,
+      bossSpr.logicalWidth * 1.48,
+      bossSpr.logicalHeight * 1.48,
+    );
 
     // Arcade Title Logo
     ctx.textAlign = 'center';
@@ -145,48 +158,58 @@ export class HudRenderer {
     stage: StageManager,
     endless: EndlessManager,
     sprites: SpriteBank,
+    portraits: PortraitBank,
   ): void {
     const isEndless = playStyle === 'endless';
-    // --- TOP-LEFT: Double Dragon Player Portrait + HP + Rage ("发疯槽") ---
-    ctx.fillStyle = 'rgba(20, 12, 26, 0.88)';
-    ctx.fillRect(8, 7, 146, 38);
-    ctx.strokeStyle = '#7e5973';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(8.5, 7.5, 145, 37);
+    // --- TOP-LEFT: 32-bit Dynamic Teacher Portrait + HP + Rage ("发疯槽") ---
+    ctx.fillStyle = 'rgba(20, 12, 26, 0.9)';
+    ctx.fillRect(8, 7, 152, 40);
+    ctx.strokeStyle = player.rage >= player.maxRage ? '#ffd166' : '#7e5973';
+    ctx.lineWidth = 1.2;
+    ctx.strokeRect(8.5, 7.5, 151, 39);
 
-    // Duck/Teacher avatar badge
-    ctx.fillStyle = '#33223b';
-    ctx.fillRect(12, 11, 26, 30);
-    ctx.drawImage(sprites.duckBadge.canvas, 16, 17);
+    // Dynamic 3-mood Teacher Bust Portrait!
+    const mood: TeacherMood =
+      player.rage >= player.maxRage
+        ? 'rage'
+        : player.hp <= player.maxHp * 0.35 || player.flashTimer > 0
+          ? 'hurt'
+          : 'normal';
+    const portraitImg = portraits.teacher[mood];
+    ctx.drawImage(portraitImg, 11, 10, 34, 34);
+    ctx.strokeStyle = mood === 'rage' ? '#ffe066' : '#9c6f87';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(11.5, 10.5, 33, 33);
 
     // HP bar (Green like GTA!)
     ctx.textAlign = 'left';
     ctx.fillStyle = '#fff5e0';
     ctx.font = 'bold 8px "PingFang SC", "Microsoft YaHei", sans-serif';
-    ctx.fillText(`班主任   分数: ${combat.score}`, 42, 17);
+    ctx.fillText(`班主任   分数: ${combat.score}`, 49, 18);
 
     const hpW = 104;
     ctx.fillStyle = '#2a1c2e';
-    ctx.fillRect(42, 20, hpW, 8);
+    ctx.fillRect(49, 21, hpW, 8);
     const hpRatio = Math.max(0, player.hp / player.maxHp);
     ctx.fillStyle = hpRatio > 0.3 ? '#52b788' : '#e63946';
-    ctx.fillRect(42, 20, Math.round(hpW * hpRatio), 8);
+    ctx.fillRect(49, 21, Math.round(hpW * hpRatio), 8);
     ctx.fillStyle = '#95d5b2';
-    ctx.fillRect(42, 20, Math.round(hpW * hpRatio), 2);
+    ctx.fillRect(49, 21, Math.round(hpW * hpRatio), 2);
 
     // Rage ("发疯槽") bar
     ctx.fillStyle = '#2a1c2e';
-    ctx.fillRect(42, 31, hpW, 9);
+    ctx.fillRect(49, 32, hpW, 9);
     const rageRatio = player.rage / player.maxRage;
     const rageFull = player.rage >= player.maxRage;
-    ctx.fillStyle = rageFull && Math.floor(time * 10) % 2 === 0 ? '#fff3bf' : '#f77f00';
-    ctx.fillRect(42, 31, Math.round(hpW * rageRatio), 9);
-    ctx.fillStyle = '#ffffff';
+    const rageFlash = rageFull && Math.floor(time * 10) % 2 === 0;
+    ctx.fillStyle = rageFlash ? '#fff3bf' : '#f77f00';
+    ctx.fillRect(49, 32, Math.round(hpW * rageRatio), 9);
+    ctx.fillStyle = rageFlash ? '#1b1022' : '#ffffff';
     ctx.font = 'bold 7px "PingFang SC", "Microsoft YaHei", sans-serif';
-    ctx.fillText(rageFull ? '发疯满槽！按 L 终结' : '发疯槽', 45, 38);
+    ctx.fillText(rageFull ? '发疯满槽！按 L 终结' : '发疯槽', 52, 39);
 
     // Active Buff Pills below player HUD (冰美式极速 / 极限反击暴击)
-    let buffY = 49;
+    let buffY = 51;
     if (player.speedBuffTimer > 0) {
       ctx.fillStyle = 'rgba(20, 44, 62, 0.9)';
       ctx.fillRect(8, buffY, 84, 13);
@@ -342,37 +365,47 @@ export class HudRenderer {
     ctx.font = 'bold 7px "PingFang SC", "Microsoft YaHei", sans-serif';
     ctx.fillText('Q 武器轮盘', wx + 26, wy + 20.5);
 
-    // --- BOTTOM-CENTER: Active Named Boss HP Bar ---
+    // --- BOTTOM-CENTER: Active Named Boss HP Bar WITH 32-bit Boss Portrait! ---
     const boss = enemies.find(
       (e) => e.isBoss && e.state !== 'defeated' && e.state !== 'trashed' && !e.removed,
     );
     if (boss) {
-      const bw = 186;
-      const bx = Math.round(LOGICAL_WIDTH / 2 - bw / 2);
-      const by = LOGICAL_HEIGHT - 26;
-      ctx.fillStyle = 'rgba(20, 10, 22, 0.92)';
-      ctx.fillRect(bx - 5, by - 12, bw + 10, 25);
+      const bw = 166;
+      const boxW = bw + 36;
+      const boxX = Math.round(LOGICAL_WIDTH / 2 - boxW / 2);
+      const by = LOGICAL_HEIGHT - 28;
+      ctx.fillStyle = 'rgba(20, 10, 22, 0.93)';
+      ctx.fillRect(boxX, by - 12, boxW, 28);
       ctx.strokeStyle = boss.profile.tagColor;
       ctx.lineWidth = 1.2;
-      ctx.strokeRect(bx - 4.5, by - 11.5, bw + 9, 24);
+      ctx.strokeRect(boxX + 0.5, by - 11.5, boxW - 1, 27);
 
+      const bossPort = portraits.bosses[boss.kind];
+      if (bossPort) {
+        ctx.drawImage(bossPort, boxX + 3, by - 9, 22, 22);
+        ctx.strokeStyle = boss.profile.tagColor;
+        ctx.lineWidth = 1;
+        ctx.strokeRect(boxX + 3.5, by - 8.5, 21, 21);
+      }
+
+      const bx = boxX + 30;
       ctx.textAlign = 'left';
       ctx.fillStyle = '#ffffff';
       ctx.font = 'bold 8.5px "PingFang SC", "Microsoft YaHei", sans-serif';
-      ctx.fillText(boss.profile.name, bx, by - 2.5);
+      ctx.fillText(boss.profile.name, bx, by - 1);
       if (boss.isFinisherReady()) {
         ctx.textAlign = 'right';
         ctx.fillStyle = '#ffd166';
-        ctx.fillText('残血！按 L 专属处决', bx + bw, by - 2.5);
+        ctx.fillText('残血！按 L 专属处决', bx + bw, by - 1);
       }
 
       ctx.fillStyle = '#2d1a24';
-      ctx.fillRect(bx, by + 1, bw, 8);
+      ctx.fillRect(bx, by + 3, bw, 8);
       const ratio = Math.max(0, boss.hp / boss.maxHp);
       ctx.fillStyle = boss.profile.tagColor;
-      ctx.fillRect(bx, by + 1, Math.round(bw * ratio), 8);
+      ctx.fillRect(bx, by + 3, Math.round(bw * ratio), 8);
       ctx.fillStyle = 'rgba(255,255,255,0.35)';
-      ctx.fillRect(bx, by + 1, Math.round(bw * ratio), 2);
+      ctx.fillRect(bx, by + 3, Math.round(bw * ratio), 2);
     }
 
     // --- TOAST NOTIFICATIONS (Weapon unlock / Wanted Cleared / Endless Wave Banner) ---
@@ -396,16 +429,31 @@ export class HudRenderer {
       ctx.fillText(toast, LOGICAL_WIDTH / 2, 56);
     }
 
-    // --- FINISHER COMIC CUT-IN BANNER ---
+    // --- FINISHER COMIC CUT-IN BANNER (Dual 32-bit Arcade Portraits!) ---
     if (combat.cutInTimer > 0 && combat.cutInText) {
-      ctx.fillStyle = 'rgba(12, 6, 18, 0.78)';
-      ctx.fillRect(0, 96, LOGICAL_WIDTH, 48);
+      ctx.fillStyle = 'rgba(14, 6, 20, 0.86)';
+      ctx.fillRect(0, 92, LOGICAL_WIDTH, 56);
       ctx.fillStyle = '#ffd166';
-      ctx.fillRect(0, 96, LOGICAL_WIDTH, 2);
-      ctx.fillRect(0, 142, LOGICAL_WIDTH, 2);
+      ctx.fillRect(0, 92, LOGICAL_WIDTH, 2);
+      ctx.fillRect(0, 146, LOGICAL_WIDTH, 2);
+
+      // Left: Raging Teacher Cut-In Portrait!
+      ctx.drawImage(portraits.teacher.rage, 36, 97, 46, 46);
+      ctx.strokeStyle = '#ffe066';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(36, 97, 46, 46);
+
+      // Right: Target Boss Cut-In Portrait!
+      const bossPort = combat.cutInBossKind ? portraits.bosses[combat.cutInBossKind] : null;
+      if (bossPort) {
+        ctx.drawImage(bossPort, LOGICAL_WIDTH - 82, 97, 46, 46);
+        ctx.strokeStyle = '#ff595e';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(LOGICAL_WIDTH - 82, 97, 46, 46);
+      }
 
       ctx.textAlign = 'center';
-      ctx.font = '900 20px "PingFang SC", "Microsoft YaHei", sans-serif';
+      ctx.font = '900 21px "PingFang SC", "Microsoft YaHei", sans-serif';
       ctx.lineWidth = 4;
       ctx.strokeStyle = '#180c1c';
       ctx.strokeText(combat.cutInText, LOGICAL_WIDTH / 2, 122);
@@ -414,8 +462,8 @@ export class HudRenderer {
 
       if (combat.cutInSub) {
         ctx.fillStyle = '#fff0d6';
-        ctx.font = 'bold 8.5px "PingFang SC", "Microsoft YaHei", sans-serif';
-        ctx.fillText(combat.cutInSub, LOGICAL_WIDTH / 2, 136);
+        ctx.font = 'bold 9px "PingFang SC", "Microsoft YaHei", sans-serif';
+        ctx.fillText(combat.cutInSub, LOGICAL_WIDTH / 2, 138);
       }
     }
 

@@ -6,6 +6,7 @@ const btnEndless = document.getElementById('btn-endless') as HTMLButtonElement;
 const btnPause = document.getElementById('btn-pause') as HTMLButtonElement;
 const btnMusic = document.getElementById('btn-music') as HTMLButtonElement;
 const btnSfx = document.getElementById('btn-sfx') as HTMLButtonElement;
+const btnFullscreen = document.getElementById('btn-fullscreen') as HTMLButtonElement;
 const btnTouch = document.getElementById('btn-touch') as HTMLButtonElement;
 const btnHelp = document.getElementById('btn-help') as HTMLButtonElement;
 const touchControls = document.getElementById('touch-controls') as HTMLDivElement;
@@ -105,10 +106,22 @@ if (isMobileDevice) {
   btnTouch.textContent = '🎮 触屏键: 开';
 }
 
+btnFullscreen.addEventListener('click', () => {
+  if (!document.fullscreenElement) {
+    document.documentElement.requestFullscreen?.().catch(() => {});
+  } else {
+    document.exitFullscreen?.().catch(() => {});
+  }
+});
+
+document.addEventListener('fullscreenchange', () => {
+  btnFullscreen.textContent = document.fullscreenElement ? '⛶ 退出全屏' : '⛶ 全屏';
+});
+
 btnTouch.addEventListener('click', () => {
   touchVisible = !touchVisible;
   touchControls.classList.toggle('hidden', !touchVisible);
-  btnTouch.textContent = touchVisible ? '🎮 触屏键: 开' : '🎮 触屏键: 关';
+  btnTouch.textContent = touchVisible ? '🎮 触屏: 开' : '🎮 触屏: 关';
 });
 
 btnHelp.addEventListener('click', () => {

@@ -341,8 +341,8 @@ export class HudRenderer {
       ctx.fillText(stage.getZoneDisplayName(player.x), LOGICAL_WIDTH / 2, 35.5);
     }
 
-    // --- TOP-RIGHT: GTA 5-Star Wanted Level ---
-    this.drawStars(ctx, LOGICAL_WIDTH - 84, 11, isEndless ? endless.wantedStars : stage.wantedStars, time);
+    // --- TOP-RIGHT: GTA 5-Star Wanted Level (with breathing room below floating desktop toolbar) ---
+    this.drawStars(ctx, LOGICAL_WIDTH - 84, 15, isEndless ? endless.wantedStars : stage.wantedStars, time);
 
     // --- RIGHT-MID: Combo Counter & Double Dragon "GO! →" Arrow ---
     if (combat.comboCount >= 2) {

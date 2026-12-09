@@ -503,7 +503,7 @@ export class Enemy {
 
     // Comic speech bubble (high-contrast crisp text)
     if (this.speechText) {
-      const sy = drawY - (this.isFinisherReady() ? 36 : 24);
+      const sy = drawY - (this.state === 'grabbed' || this.isFinisherReady() ? 38 : 24);
       ctx.font = 'bold 8px "PingFang SC", "Microsoft YaHei", sans-serif';
       const measured = Math.ceil(ctx.measureText(this.speechText).width);
       const textW = Math.min(220, measured + 12);

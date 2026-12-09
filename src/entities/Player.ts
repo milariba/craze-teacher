@@ -581,8 +581,15 @@ export class Player {
     ctx.ellipse(Math.round(this.x), Math.round(this.z), shadowW / 2, 4, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Blink during invulnerability
-    if (this.invulnTimer > 0 && this.state !== 'finisher' && Math.floor(this.animTime * 22) % 2 === 0) {
+    // Blink ONLY during post-damage invulnerability (never during grab/throw/piledriver/finisher!)
+    const isActionArmor =
+      this.state === 'finisher' ||
+      this.state === 'grab' ||
+      this.state === 'grabKnee' ||
+      this.state === 'grabThrow' ||
+      this.state === 'piledriver' ||
+      this.state === 'dash';
+    if (this.invulnTimer > 0 && !isActionArmor && Math.floor(this.animTime * 22) % 2 === 0) {
       return;
     }
 

@@ -1,6 +1,6 @@
 import { LOGICAL_HEIGHT, LOGICAL_WIDTH, WEAPONS, Z_HIT_TOLERANCE } from './constants';
 import { GameMode, PlayStyle, Projectile } from './types';
-import { SoundEngine } from '../audio/SoundEngine';
+import { SoundEngine, VoiceId } from '../audio/SoundEngine';
 import { CombatSystem } from '../combat/CombatSystem';
 import { ParticleSystem } from '../effects/ParticleSystem';
 import { Enemy } from '../entities/Enemy';
@@ -99,6 +99,7 @@ export class GameEngine {
       this.hud.applyExternalUiAssets(assets.titleKeyart, assets.titleLogo);
       this.assetsLoaded = true;
       this.assetLoadRatio = 1;
+      this.sound.preloadVoices();
     });
 
     // Clicking/tapping canvas starts/switches mode or selects Weapon Wheel slices!
@@ -191,6 +192,7 @@ export class GameEngine {
     this.shakeTimer = 0;
     this.mode = 'playing';
     this.sound.playBgm('stage');
+    this.sound.playVoice('teacher_start', 'high');
   }
 
   public startEndlessMode(): void {
@@ -207,6 +209,7 @@ export class GameEngine {
     this.mode = 'playing';
     this.sound.playTwistAlarm();
     this.sound.playBgm('endless');
+    this.sound.playVoice('teacher_endless', 'high');
   }
 
   public returnToTitle(): void {
@@ -388,6 +391,7 @@ export class GameEngine {
       onGrabThrow: (enemyId, throwDir) => {
         const target = this.enemies.find((e) => e.id === enemyId);
         if (target) {
+          this.sound.playVoice('teacher_throw');
           this.combat.executeGrabThrow(
             this.player,
             target,
@@ -402,6 +406,7 @@ export class GameEngine {
       onPiledriverStart: (enemyId) => {
         const target = this.enemies.find((e) => e.id === enemyId);
         if (target) {
+          this.sound.playVoice('teacher_piledriver', 'high');
           this.combat.startPiledriver(target, this.particles);
         }
       },
@@ -509,8 +514,14 @@ export class GameEngine {
   private combatEvents() {
     return {
       onHit: (heavy: boolean, weapon: Player['weapon']) => this.sound.playHit(heavy, weapon),
-      onFinisher: (kind: Enemy['kind']) => this.sound.playFinisher(kind),
-      onEnemyDefeated: (enemy: Enemy) => {
+      onFinisher: (kind: Enemy['kind']) => {
+        this.sound.playFinisher(kind);
+        this.sound.playVoice('teacher_finisher', 'high');
+      },
+      onEnemyDefeated: (enemy: Enemy, wasFinisher: boolean) => {
+        if (enemy.isBoss && wasFinisher && !enemy.profile.isFinalBoss) {
+          window.setTimeout(() => this.sound.playVoice('boss_ko'), 450);
+        }
         if (this.playStyle === 'story') {
           this.stage.notifyBossDefeated(enemy, this.player, this.stageCallbacks());
         }
@@ -520,12 +531,16 @@ export class GameEngine {
       onHitstop: (duration: number) => {
         this.hitstopTimer = Math.max(this.hitstopTimer, duration);
       },
-      onPerfectDodge: () => this.sound.playPerfectDodge(),
+      onPerfectDodge: () => {
+        this.sound.playPerfectDodge();
+        this.sound.playVoice('teacher_dodge');
+      },
       onDeflect: () => this.sound.playDeflect(),
       onPropBreak: () => this.sound.playPropBreak(),
       onPickup: () => this.sound.playPickup(),
       onGrab: () => this.sound.playGrab(),
       onSlam: () => this.sound.playSlam(),
+      onTapeMute: () => this.sound.playVoice('teacher_tape'),
       onComboMilestone: (combo: number) => {
         // Cheering colleague tosses a supply pickup onto the floor every 10 hits!
         const minX = this.playStyle === 'endless' ? this.endless.arenaMinX : this.stage.arenaMinX;
@@ -547,9 +562,13 @@ export class GameEngine {
 
   private stageCallbacks() {
     return {
-      onWaveStart: (wave: { id: number }) => {
+      onWaveStart: (wave: { id: number; bossKind: Enemy['kind'] }) => {
         if (wave.id >= 6) {
           this.sound.playBgm('boss');
+        }
+        // Play the named Boss's iconic Mandarin voice intro right on the Stage Briefing Card!
+        if (wave.bossKind.startsWith('boss_')) {
+          this.sound.playVoice(wave.bossKind as VoiceId, 'high');
         }
       },
       onWaveClear: () => {
@@ -564,6 +583,7 @@ export class GameEngine {
       onVictoryStart: () => {
         this.mode = 'victory';
         this.sound.playBgm('victory');
+        this.sound.playVoice('teacher_victory', 'high');
       },
       onTwistTrigger: () => {
         this.sound.playTwistAlarm();

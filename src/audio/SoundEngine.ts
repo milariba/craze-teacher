@@ -2,6 +2,24 @@ import { EnemyKind, WeaponId } from '../game/types';
 
 export type BgmTrack = 'none' | 'stage' | 'boss' | 'victory' | 'endless';
 
+export type VoiceId =
+  | 'teacher_start'
+  | 'teacher_endless'
+  | 'teacher_dodge'
+  | 'teacher_throw'
+  | 'teacher_piledriver'
+  | 'teacher_tape'
+  | 'teacher_finisher'
+  | 'teacher_victory'
+  | 'boss_snack_mom'
+  | 'boss_blame_dad'
+  | 'boss_group_mom'
+  | 'boss_complaint_dad'
+  | 'boss_form_director'
+  | 'boss_dean'
+  | 'boss_principal'
+  | 'boss_ko';
+
 const LYRIA_TRACK_URLS: Record<Exclude<BgmTrack, 'none'>, string> = {
   stage: './assets/audio/bgm-stage.mp3',
   boss: './assets/audio/bgm-boss.mp3',
@@ -9,9 +27,28 @@ const LYRIA_TRACK_URLS: Record<Exclude<BgmTrack, 'none'>, string> = {
   victory: './assets/audio/bgm-victory.mp3',
 };
 
+const VOICE_IDS: VoiceId[] = [
+  'teacher_start',
+  'teacher_endless',
+  'teacher_dodge',
+  'teacher_throw',
+  'teacher_piledriver',
+  'teacher_tape',
+  'teacher_finisher',
+  'teacher_victory',
+  'boss_snack_mom',
+  'boss_blame_dad',
+  'boss_group_mom',
+  'boss_complaint_dad',
+  'boss_form_director',
+  'boss_dean',
+  'boss_principal',
+  'boss_ko',
+];
+
 /**
- * Hybrid Studio Music (Lyria 3.5 MP3) + Zero-Latency 16-bit Arcade Web Audio SFX Engine.
- * Automatically falls back to synthesized 16-bit BGM if MP3 assets fail to load.
+ * Hybrid Studio Music (Lyria 3.5 MP3) + Expressive Chinese Voiceover (Gemini 3.8 Flash TTS)
+ * + Zero-Latency 16-bit Arcade Web Audio SFX Engine with automatic BGM ducking.
  */
 export class SoundEngine {
   private ctx: AudioContext | null = null;
@@ -21,9 +58,14 @@ export class SoundEngine {
   private bgmStep = 0;
   private currentTrack: BgmTrack = 'none';
   private audioPool: Partial<Record<Exclude<BgmTrack, 'none'>, HTMLAudioElement>> = {};
+  private voicePool: Partial<Record<VoiceId, HTMLAudioElement>> = {};
   private activeAudio: HTMLAudioElement | null = null;
+  private activeVoice: HTMLAudioElement | null = null;
+  private lastVoiceTime = 0;
+  private voiceCooldowns: Partial<Record<VoiceId, number>> = {};
   private fadeTimer: number | null = null;
-  private readonly targetBgmVolume = 0.44;
+  private readonly targetBgmVolume = 0.42;
+  private readonly duckedBgmVolume = 0.19;
 
   public get muted(): boolean {
     return this.musicMuted && this.sfxMuted;
@@ -68,6 +110,91 @@ export class SoundEngine {
 
   public setSfxMuted(mute: boolean): void {
     this.sfxMuted = mute;
+    if (mute && this.activeVoice) {
+      this.activeVoice.pause();
+      this.activeVoice.currentTime = 0;
+      this.activeVoice = null;
+      this.restoreBgmDuck();
+    }
+  }
+
+  public preloadVoices(): void {
+    if (typeof Audio === 'undefined') return;
+    for (const id of VOICE_IDS) {
+      if (!this.voicePool[id]) {
+        const el = new Audio(`./assets/audio/voices/${id}.mp3`);
+        el.preload = 'auto';
+        el.volume = 0.96;
+        this.voicePool[id] = el;
+      }
+    }
+  }
+
+  /**
+   * Plays an expressive Gemini 3.8 Flash TTS Mandarin voice clip on a single dedicated
+   * voice channel with automatic BGM ducking so speech cuts cleanly through the music!
+   */
+  public playVoice(id: VoiceId, priority: 'normal' | 'high' = 'normal'): void {
+    if (this.sfxMuted || typeof Audio === 'undefined') return;
+    const now = performance.now();
+    // Prevent rapid combat voice spam
+    if (priority === 'normal') {
+      if (this.activeVoice && !this.activeVoice.paused && !this.activeVoice.ended) return;
+      if (now - this.lastVoiceTime < 900) return;
+      const lastId = this.voiceCooldowns[id] ?? 0;
+      if (now - lastId < 2600) return;
+    }
+
+    if (this.activeVoice) {
+      this.activeVoice.pause();
+      this.activeVoice.currentTime = 0;
+      this.activeVoice = null;
+    }
+
+    let el = this.voicePool[id];
+    if (!el) {
+      el = new Audio(`./assets/audio/voices/${id}.mp3`);
+      el.preload = 'auto';
+      el.volume = 0.96;
+      this.voicePool[id] = el;
+    }
+
+    this.lastVoiceTime = now;
+    this.voiceCooldowns[id] = now;
+    this.activeVoice = el;
+    el.currentTime = 0;
+    this.duckBgmForVoice();
+
+    el.onended = () => {
+      if (this.activeVoice === el) {
+        this.activeVoice = null;
+        this.restoreBgmDuck();
+      }
+    };
+    el.onerror = () => {
+      if (this.activeVoice === el) {
+        this.activeVoice = null;
+        this.restoreBgmDuck();
+      }
+    };
+    el.play().catch(() => {
+      if (this.activeVoice === el) {
+        this.activeVoice = null;
+        this.restoreBgmDuck();
+      }
+    });
+  }
+
+  private duckBgmForVoice(): void {
+    if (this.activeAudio && !this.musicMuted) {
+      this.activeAudio.volume = Math.min(this.activeAudio.volume, this.duckedBgmVolume);
+    }
+  }
+
+  private restoreBgmDuck(): void {
+    if (this.activeAudio && !this.musicMuted) {
+      this.activeAudio.volume = this.targetBgmVolume;
+    }
   }
 
   private getOrCreateAudio(track: Exclude<BgmTrack, 'none'>): HTMLAudioElement | null {

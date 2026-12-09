@@ -18,6 +18,7 @@ export interface CombatEvents {
   onComboMilestone?: (combo: number) => void;
   onGrab?: () => void;
   onSlam?: () => void;
+  onTapeMute?: () => void;
 }
 
 export class CombatSystem {
@@ -361,7 +362,10 @@ export class CombatSystem {
             particles.spawnHitSpark(e.x, e.y + 24, e.z, hb.isHeavy);
             if (hb.weapon === 'snackBox') particles.spawnSnackExplosion(e.x, e.y + 24, e.z);
             if (hb.weapon === 'examPapers') particles.spawnPaperStorm(e.x, e.y + 24, e.z, 10);
-            if (hb.weapon === 'ductTape') particles.spawnTapeBurst(e.x, e.y + 24, e.z);
+            if (hb.weapon === 'ductTape') {
+              particles.spawnTapeBurst(e.x, e.y + 24, e.z);
+              events.onTapeMute?.();
+            }
 
             events.onHit(hb.isHeavy, hb.weapon);
             events.onHitstop(hb.hitstop);

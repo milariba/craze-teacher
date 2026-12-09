@@ -385,10 +385,30 @@ export class GameEngine {
           this.combat.executeGrabKnee(this.player, target, this.particles, combatEvents, activeProps);
         }
       },
-      onGrabThrow: (enemyId) => {
+      onGrabThrow: (enemyId, throwDir) => {
         const target = this.enemies.find((e) => e.id === enemyId);
         if (target) {
           this.combat.executeGrabThrow(
+            this.player,
+            target,
+            this.enemies,
+            this.particles,
+            combatEvents,
+            activeProps,
+            throwDir,
+          );
+        }
+      },
+      onPiledriverStart: (enemyId) => {
+        const target = this.enemies.find((e) => e.id === enemyId);
+        if (target) {
+          this.combat.startPiledriver(target, this.particles);
+        }
+      },
+      onPiledriverSlam: (enemyId) => {
+        const target = this.enemies.find((e) => e.id === enemyId);
+        if (target) {
+          this.combat.executePiledriverSlam(
             this.player,
             target,
             this.enemies,
@@ -434,6 +454,9 @@ export class GameEngine {
           this.particles.spawnText(bounced.x, bounced.z - 42, '撞墙弹回 +30', '#ffd166', 0.95, 0.9);
           this.sound.playHit(true, 'fists');
           this.triggerShake(3, 0.1);
+        },
+        onThrowLand: (landed) => {
+          this.combat.handleThrowLand(landed, this.particles, combatEvents);
         },
       });
     }
@@ -501,13 +524,15 @@ export class GameEngine {
       onDeflect: () => this.sound.playDeflect(),
       onPropBreak: () => this.sound.playPropBreak(),
       onPickup: () => this.sound.playPickup(),
+      onGrab: () => this.sound.playGrab(),
+      onSlam: () => this.sound.playSlam(),
       onComboMilestone: (combo: number) => {
         // Cheering colleague tosses a supply pickup onto the floor every 10 hits!
         const minX = this.playStyle === 'endless' ? this.endless.arenaMinX : this.stage.arenaMinX;
         const maxX = this.playStyle === 'endless' ? this.endless.arenaMaxX : this.stage.arenaMaxX;
         const dropKind = this.player.hp < this.player.maxHp * 0.65 ? 'thermos' : 'coffee';
         const dropX = Math.max(minX + 40, Math.min(maxX - 40, this.player.x + this.player.facing * 52));
-        this.combat.spawnPickup(dropKind, dropX, 198, 56);
+        this.combat.spawnPickup(dropKind, dropX, 212, 56);
         const msg = `${combo}连击！吃瓜同事声援空投「${dropKind === 'thermos' ? '枸杞保温杯' : '冰美式'}」!`;
         if (this.playStyle === 'endless') {
           this.endless.bannerText = msg;

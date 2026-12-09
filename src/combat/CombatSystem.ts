@@ -16,6 +16,8 @@ export interface CombatEvents {
   onPropBreak?: () => void;
   onPickup?: (kind: PickupKind) => void;
   onComboMilestone?: (combo: number) => void;
+  onGrab?: () => void;
+  onSlam?: () => void;
 }
 
 export class CombatSystem {
@@ -202,38 +204,80 @@ export class CombatSystem {
       }
     }
 
-    // 1. Auto-grab when walking closely into a non-knockdown enemy while neutral
+    // 1. Auto-clinch grab when walking closely into an enemy (Final Fight style — works with any weapon!)
     if (
       player.state === 'walk' &&
       player.y === 0 &&
       player.grabTargetId === null &&
-      player.weapon === 'fists'
+      player.grabCooldown <= 0
     ) {
       for (const e of enemies) {
         if (
           (e.state === 'idle' || e.state === 'approach' || e.state === 'hurt') &&
-          Math.abs(player.x - e.x) < 16 &&
-          Math.abs(player.z - e.z) < 11
+          Math.abs(player.x - e.x) < 25 &&
+          Math.abs(player.z - e.z) < 15
         ) {
+          player.facing = e.x >= player.x ? 1 : -1;
           player.startGrab(e.id);
           e.state = 'grabbed';
+          e.isBeingPiledriven = false;
           e.facing = player.facing === 1 ? -1 : 1;
-          e.x = player.x + player.facing * 17;
+          e.x = player.x + player.facing * 18;
           e.z = player.z;
+          e.say('喂！松开我衣领！', 1.1);
+          particles.spawnHitSpark(e.x, 30, e.z, false);
+          events.onGrab?.();
           break;
         }
       }
     }
 
-    // Keep grabbed enemy pinned in front of player
+    // Keep grabbed enemy pinned in front of player (or carried upside-down during Haggar Piledriver!)
     if (player.grabTargetId !== null) {
       const grabbed = enemies.find((e) => e.id === player.grabTargetId);
       if (!grabbed || grabbed.state === 'defeated' || grabbed.removed) {
         player.grabTargetId = null;
-        if (player.state === 'grab') player.state = 'idle';
-      } else {
-        grabbed.x = player.x + player.facing * 17;
+        if (player.state === 'grab' || player.state === 'piledriver') player.state = 'idle';
+      } else if (player.state === 'piledriver') {
+        grabbed.isBeingPiledriven = true;
+        grabbed.x = player.x + player.facing * 10;
+        grabbed.y = player.y + 8;
         grabbed.z = player.z;
+      } else {
+        grabbed.isBeingPiledriven = false;
+        grabbed.x = player.x + player.facing * 18;
+        grabbed.y = 0;
+        grabbed.z = player.z;
+      }
+    }
+
+    // 1b. Live Final Fight Human-Bowling collision for airborne thrown enemies!
+    for (const thrown of enemies) {
+      if (thrown.state !== 'thrown') continue;
+      const dir: 1 | -1 = thrown.vx >= 0 ? 1 : -1;
+      for (const other of enemies) {
+        if (
+          other.id === thrown.id ||
+          thrown.thrownHitIds.has(other.id) ||
+          !other.canBeHit()
+        ) {
+          continue;
+        }
+        if (Math.abs(other.x - thrown.x) < 28 && Math.abs(other.z - thrown.z) < 22) {
+          thrown.thrownHitIds.add(other.id);
+          if (other.takeHit(16, dir * 195, 130)) {
+            this.addCombo(1, events.onComboMilestone);
+            this.addScore(100);
+            player.addRage(8);
+            particles.spawnHitSpark(other.x, 26, other.z, true);
+            particles.spawnText(other.x, other.z - 46, '保龄球撞飞 +100', '#ffe066', 1.05, 0.9);
+            events.onHit(true, 'fists');
+            events.onScreenShake(4, 0.12);
+            if (other.hp <= 0) {
+              this.handleEnemyDefeat(other, false, props, particles, events);
+            }
+          }
+        }
       }
     }
 
@@ -455,23 +499,113 @@ export class CombatSystem {
     particles: ParticleSystem,
     events: CombatEvents,
     props: StageProp[],
+    throwDir: 1 | -1 = player.facing,
   ): void {
-    enemy.state = 'idle';
-    enemy.takeHit(22, player.facing * 240, 145);
-    this.addCombo(1);
-    player.addRage(15);
-    particles.spawnHitSpark(enemy.x, 24, enemy.z, true);
+    const critMult = player.counterBuffTimer > 0 ? 1.5 : 1.0;
+    const dmg = Math.round(26 * critMult);
+    const isBackThrow = throwDir !== enemy.facing;
+
+    enemy.x = player.x + throwDir * 12;
+    enemy.launchThrown(throwDir * 305, 178, dmg);
+    this.addCombo(1, events.onComboMilestone);
+    this.addScore(150);
+    player.addRage(18);
+
+    particles.spawnSpriteFx('dust_puff', player.x, 4, player.z, 40, 0.26);
+    particles.spawnHitSpark(enemy.x, 38, enemy.z, true);
+    particles.spawnText(
+      player.x,
+      player.z - 54,
+      isBackThrow ? '过肩背摔! +150' : '过肩抱摔! +150',
+      '#ffe066',
+      1.2,
+      1.15,
+    );
     events.onHit(true, 'fists');
     events.onHitstop(0.08);
-    events.onScreenShake(4.5, 0.15);
+    events.onScreenShake(5, 0.16);
 
-    // Bowling knockdown on nearby enemies!
+    // Immediate close-range sweep for stacked enemies right next to the throw arc
     for (const other of allEnemies) {
-      if (other.id !== enemy.id && other.canBeHit() && Math.abs(other.z - enemy.z) < 22 && Math.abs(other.x - enemy.x) < 58) {
-        other.takeHit(12, player.facing * 160, 100);
-        this.addCombo(1);
+      if (
+        other.id !== enemy.id &&
+        !enemy.thrownHitIds.has(other.id) &&
+        other.canBeHit() &&
+        Math.abs(other.z - enemy.z) < 22 &&
+        Math.abs(other.x - (player.x + throwDir * 30)) < 34
+      ) {
+        enemy.thrownHitIds.add(other.id);
+        other.takeHit(14, throwDir * 185, 120);
+        this.addCombo(1, events.onComboMilestone);
+        this.addScore(80);
         if (other.hp <= 0) {
           this.handleEnemyDefeat(other, false, props, particles, events);
+        }
+      }
+    }
+
+    if (enemy.hp <= 0) {
+      this.handleEnemyDefeat(enemy, false, props, particles, events);
+    }
+  }
+
+  public handleThrowLand(
+    enemy: Enemy,
+    particles: ParticleSystem,
+    events: CombatEvents,
+  ): void {
+    particles.spawnSpriteFx('dust_puff', enemy.x, 4, enemy.z, 48, 0.3);
+    particles.spawnHitSpark(enemy.x, 12, enemy.z, true);
+    events.onSlam?.();
+    events.onScreenShake(6, 0.18);
+  }
+
+  public startPiledriver(enemy: Enemy, particles: ParticleSystem): void {
+    enemy.isBeingPiledriven = true;
+    enemy.say('救命！要倒栽葱啦！', 1.1);
+    particles.spawnSpriteFx('dust_puff', enemy.x, 4, enemy.z, 44, 0.28);
+  }
+
+  public executePiledriverSlam(
+    player: Player,
+    enemy: Enemy,
+    allEnemies: Enemy[],
+    particles: ParticleSystem,
+    events: CombatEvents,
+    props: StageProp[],
+  ): void {
+    enemy.isBeingPiledriven = false;
+    enemy.y = 0;
+    enemy.x = player.x + player.facing * 14;
+    enemy.z = player.z;
+    enemy.state = 'idle';
+    enemy.takeHit(34, player.facing * 120, 155);
+
+    this.addCombo(1, events.onComboMilestone);
+    this.addScore(250);
+    player.addRage(24);
+
+    particles.spawnSpriteFx('ko_explosion', enemy.x, 14, enemy.z, 74, 0.36);
+    particles.spawnSpriteFx('dust_puff', enemy.x, 4, enemy.z, 64, 0.34);
+    particles.spawnText(player.x, player.z - 58, '旋风打桩抱摔! +250', '#ff9f1c', 1.3, 1.3);
+    events.onSlam?.();
+    events.onHitstop(0.11);
+    events.onScreenShake(8, 0.24);
+
+    // Final Fight Haggar Piledriver shockwave blasts all nearby enemies!
+    for (const other of allEnemies) {
+      if (other.id !== enemy.id && other.canBeHit()) {
+        const dx = other.x - enemy.x;
+        const dz = other.z - enemy.z;
+        if (Math.abs(dx) < 82 && Math.abs(dz) < 38) {
+          const pushDir: 1 | -1 = dx >= 0 ? 1 : -1;
+          other.takeHit(18, pushDir * 175, 145);
+          this.addCombo(1, events.onComboMilestone);
+          this.addScore(100);
+          particles.spawnHitSpark(other.x, 22, other.z, true);
+          if (other.hp <= 0) {
+            this.handleEnemyDefeat(other, false, props, particles, events);
+          }
         }
       }
     }

@@ -42,6 +42,8 @@ export class Player {
   public comboWindowTimer = 0;
   public grabTargetId: number | null = null;
   public grabKneeCount = 0;
+  public grabCooldown = 0;
+  public throwDir: 1 | -1 = 1;
 
   public weapon: WeaponId = 'fists';
   public unlockedWeapons: Set<WeaponId> = new Set(['fists']);
@@ -71,6 +73,7 @@ export class Player {
     this.comboWindowTimer = 0;
     this.grabTargetId = null;
     this.grabKneeCount = 0;
+    this.grabCooldown = 0;
     this.weapon = 'fists';
     this.unlockedWeapons = new Set(['fists']);
     this.activeHitbox = null;
@@ -90,6 +93,8 @@ export class Player {
     if (
       this.invulnTimer > 0 ||
       this.state === 'finisher' ||
+      this.state === 'piledriver' ||
+      this.state === 'grabThrow' ||
       this.state === 'dash' ||
       this.state === 'victory'
     ) {
@@ -118,7 +123,8 @@ export class Player {
     this.grabTargetId = enemyId;
     this.grabKneeCount = 0;
     this.state = 'grab';
-    this.stateTimer = 1.4;
+    this.stateTimer = 1.65;
+    this.invulnTimer = Math.max(this.invulnTimer, 0.35);
     this.vx = 0;
     this.vz = 0;
     this.activeHitbox = null;
@@ -146,7 +152,9 @@ export class Player {
       onDashStart: () => void;
       onWeaponSpecial: (weapon: WeaponId) => void;
       onGrabKnee: (enemyId: number) => void;
-      onGrabThrow: (enemyId: number) => void;
+      onGrabThrow: (enemyId: number, throwDir: 1 | -1) => void;
+      onPiledriverStart?: (enemyId: number) => void;
+      onPiledriverSlam?: (enemyId: number) => void;
       onTryFinisher: () => boolean;
     },
   ): void {
@@ -154,6 +162,7 @@ export class Player {
     if (this.invulnTimer > 0) this.invulnTimer = Math.max(0, this.invulnTimer - dt);
     if (this.flashTimer > 0) this.flashTimer = Math.max(0, this.flashTimer - dt);
     if (this.dashCooldown > 0) this.dashCooldown = Math.max(0, this.dashCooldown - dt);
+    if (this.grabCooldown > 0) this.grabCooldown = Math.max(0, this.grabCooldown - dt);
     if (this.speedBuffTimer > 0) this.speedBuffTimer = Math.max(0, this.speedBuffTimer - dt);
     if (this.counterBuffTimer > 0) this.counterBuffTimer = Math.max(0, this.counterBuffTimer - dt);
     if (this.comboWindowTimer > 0) {
@@ -188,6 +197,29 @@ export class Player {
       return;
     }
 
+    // Final Fight Haggar Spinning Piledriver airborne motion!
+    if (this.state === 'piledriver') {
+      const grav = this.vy > 0 ? GRAVITY * 1.1 : GRAVITY * 1.6;
+      this.vy -= grav * dt;
+      this.y += this.vy * dt;
+      this.x = Math.max(minX + 16, Math.min(maxX - 16, this.x + this.vx * dt));
+      if (this.y <= 0) {
+        this.y = 0;
+        this.vy = 0;
+        this.vx = 0;
+        const target = this.grabTargetId;
+        this.grabTargetId = null;
+        this.grabCooldown = 0.7;
+        this.state = 'grabThrow';
+        this.stateTimer = 0.24;
+        this.invulnTimer = 0.35;
+        if (target !== null) {
+          callbacks.onPiledriverSlam?.(target);
+        }
+      }
+      return;
+    }
+
     // State timer transitions
     if (this.stateTimer > 0) {
       this.stateTimer -= dt;
@@ -195,11 +227,24 @@ export class Player {
         this.activeHitbox = null;
         if (this.state === 'grab') {
           this.grabTargetId = null;
+          this.grabCooldown = 0.6;
           this.state = 'idle';
         } else if (this.state === 'grabKnee') {
           if (this.grabTargetId !== null && this.grabKneeCount < 2) {
             this.state = 'grab';
-            this.stateTimer = 0.9;
+            this.stateTimer = 1.1;
+          } else if (this.grabTargetId !== null) {
+            // Final Fight classic: 2 knees -> automatic Over-The-Shoulder Throw!
+            const target = this.grabTargetId;
+            const throwDir: 1 | -1 = input.left ? -1 : input.right ? 1 : this.facing;
+            this.facing = throwDir;
+            this.throwDir = throwDir;
+            this.grabTargetId = null;
+            this.grabCooldown = 0.65;
+            this.state = 'grabThrow';
+            this.stateTimer = 0.32;
+            this.invulnTimer = 0.42;
+            callbacks.onGrabThrow(target, throwDir);
           } else {
             this.grabTargetId = null;
             this.state = 'idle';
@@ -210,22 +255,45 @@ export class Player {
       }
     }
 
-    // Grab state inputs (Double Dragon classic!)
+    // Grab state inputs (Authentic Final Fight Clinch: Knee x2 -> Auto Throw, Directional Throw, & Piledriver!)
     if (this.state === 'grab' && this.grabTargetId !== null) {
       if (input.finisherPressed && callbacks.onTryFinisher()) return;
+
+      // Space / Jump -> Haggar Spinning Piledriver!
+      if (input.jumpPressed) {
+        const target = this.grabTargetId;
+        this.state = 'piledriver';
+        this.y = 2;
+        this.vy = 325;
+        this.vx = (input.left ? -1 : input.right ? 1 : this.facing) * 65;
+        this.invulnTimer = 0.9;
+        callbacks.onJumpSound();
+        callbacks.onPiledriverStart?.(target);
+        return;
+      }
+
+      // K key OR Directional (Left/Right) + J -> Instant Directional Over-The-Shoulder Throw!
+      const holdingDir = input.left || input.right;
+      if (input.kickPressed || (input.punchPressed && holdingDir)) {
+        const target = this.grabTargetId;
+        const throwDir: 1 | -1 = input.left ? -1 : input.right ? 1 : (this.facing === 1 ? -1 : 1);
+        this.facing = throwDir;
+        this.throwDir = throwDir;
+        this.grabTargetId = null;
+        this.grabCooldown = 0.65;
+        this.state = 'grabThrow';
+        this.stateTimer = 0.34;
+        this.invulnTimer = 0.44;
+        callbacks.onGrabThrow(target, throwDir);
+        return;
+      }
+
+      // Neutral J -> Knee strike (x2 then auto shoulder throw!)
       if (input.punchPressed) {
         this.grabKneeCount += 1;
         this.state = 'grabKnee';
-        this.stateTimer = 0.22;
+        this.stateTimer = 0.2;
         callbacks.onGrabKnee(this.grabTargetId);
-        return;
-      }
-      if (input.kickPressed) {
-        const target = this.grabTargetId;
-        this.grabTargetId = null;
-        this.state = 'grabThrow';
-        this.stateTimer = 0.28;
-        callbacks.onGrabThrow(target);
         return;
       }
       return;
@@ -458,7 +526,9 @@ export class Player {
       case 'grabKnee':
         return 'grabKnee';
       case 'grabThrow':
-        return 'kick';
+        return 'punch3';
+      case 'piledriver':
+        return 'jumpKick';
       case 'finisher':
         return this.weapon === 'giantPointer' ? 'swing' : 'kick';
       case 'hurt':

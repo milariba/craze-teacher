@@ -29,6 +29,9 @@ export class Enemy {
   public mutedTimer = 0; // yellow duct-tape silence seal (blocks projectiles!)
   public specialOverlayTimer = 0;
   public wallBounced = false;
+  public spinAngle = 0;
+  public isBeingPiledriven = false;
+  public thrownHitIds: Set<number> = new Set();
 
   public speechText: string | null = null;
   public speechTimer = 0;
@@ -66,10 +69,29 @@ export class Enemy {
   public canBeHit(): boolean {
     return (
       this.state !== 'knockdown' &&
+      this.state !== 'thrown' &&
       this.state !== 'defeated' &&
       this.state !== 'trashed' &&
       this.state !== 'finisherVictim'
     );
+  }
+
+  public launchThrown(vx: number, vy: number, damage: number): void {
+    this.hp = Math.max(0, this.hp - damage);
+    this.flashTimer = 0.16;
+    this.isBeingPiledriven = false;
+    this.vx = vx;
+    this.vy = vy;
+    this.vz = 0;
+    this.y = Math.max(this.y, 34);
+    this.wallBounced = false;
+    this.thrownHitIds = new Set();
+    this.spinAngle = Math.sign(vx || 1) * 1.6;
+    this.state = 'thrown';
+    this.stateTimer = 1.1;
+    if (this.profile.hurtLines.length > 0) {
+      this.say(this.profile.hurtLines[this.id % this.profile.hurtLines.length], 1.4);
+    }
   }
 
   public takeHit(
@@ -132,6 +154,7 @@ export class Enemy {
       onMeleeAttack: (enemy: Enemy) => void;
       onSpawnProjectile: (proj: Projectile) => void;
       onWallBounce?: (enemy: Enemy) => void;
+      onThrowLand?: (enemy: Enemy) => void;
     },
   ): void {
     this.animTime += dt;
@@ -154,11 +177,14 @@ export class Enemy {
       return;
     }
 
-    // Gravity & airborne knockback (with Double Dragon Wall Bounce!)
+    // Gravity & airborne knockback (with Double Dragon Wall Bounce & Final Fight Thrown Tumble!)
     if (this.y > 0 || this.vy > 0) {
       this.vy -= GRAVITY * dt;
       this.y += this.vy * dt;
       this.x += this.vx * dt;
+      if (this.state === 'thrown') {
+        this.spinAngle += Math.sign(this.vx || 1) * 14 * dt;
+      }
 
       if (
         this.state !== 'defeated' &&
@@ -175,7 +201,13 @@ export class Enemy {
 
       if (this.y <= 0) {
         this.y = 0;
-        if (Math.abs(this.vy) > 95) {
+        if (this.state === 'thrown') {
+          callbacks.onThrowLand?.(this);
+          this.vy = 105;
+          this.vx *= 0.45;
+          this.state = this.hp <= 0 ? 'defeated' : 'knockdown';
+          this.stateTimer = this.hp <= 0 ? 1.1 : 0.72;
+        } else if (Math.abs(this.vy) > 95) {
           // Classic Double Dragon ground bounce!
           this.vy = Math.abs(this.vy) * 0.32;
           this.vx *= 0.55;
@@ -352,7 +384,15 @@ export class Enemy {
     const drawX = Math.round(this.x - spr.logicalAnchorX * scale);
     const drawY = Math.round(this.z - this.y - spr.logicalAnchorY * scale + walkBob);
 
-    if (sprites.externalReady && (pose === 'knockdown' || this.state === 'defeated')) {
+    if (this.state === 'thrown' || this.isBeingPiledriven) {
+      // Dramatic Final Fight airborne spin or upside-down piledriver hold!
+      const rot = this.isBeingPiledriven ? Math.PI : this.spinAngle;
+      ctx.save();
+      ctx.translate(Math.round(this.x), Math.round(this.z - this.y - drawH * 0.42));
+      ctx.rotate(rot);
+      ctx.drawImage(img, -Math.round(drawW / 2), -Math.round(drawH / 2), drawW, drawH);
+      ctx.restore();
+    } else if (sprites.externalReady && (pose === 'knockdown' || this.state === 'defeated')) {
       ctx.save();
       ctx.translate(Math.round(this.x), Math.round(this.z - this.y - 10));
       ctx.rotate(-this.facing * 1.32);
@@ -431,6 +471,22 @@ export class Enemy {
       ctx.font = 'bold 7px "PingFang SC", "Microsoft YaHei", sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText('禁言封条', Math.round(this.x), topY - 16.5);
+    }
+
+    // Grabbed Final Fight Throw / Piledriver prompt badge!
+    if (this.state === 'grabbed' && !this.isBeingPiledriven) {
+      const gw = 132;
+      const gx = Math.round(this.x - gw / 2);
+      const gy = topY - 26;
+      ctx.fillStyle = 'rgba(20, 14, 30, 0.94)';
+      ctx.fillRect(gx, gy, gw, 12);
+      ctx.strokeStyle = '#ffe066';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(gx + 0.5, gy + 0.5, gw - 1, 11);
+      ctx.fillStyle = '#ffe066';
+      ctx.font = 'bold 7px "PingFang SC", "Microsoft YaHei", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('抱住! J膝击 · ←→+J/K抱摔 · 跳打桩', Math.round(this.x), gy + 8.5);
     }
 
     // Finisher prompt blink when named boss is low HP!

@@ -209,4 +209,58 @@ describe('CombatSystem', () => {
     expect(combat.pickups.length).toBe(0);
     expect(player.hp).toBe(105);
   });
+
+  it('executes Final Fight directional shoulder throw with live human-bowling collisions', () => {
+    const combat = new CombatSystem();
+    const player = new Player();
+    player.x = 200;
+    player.z = 220;
+    player.facing = 1;
+
+    const victim = new Enemy('minion_phone', 218, 220);
+    victim.state = 'grabbed';
+    const bystander = new Enemy('minion_paper', 275, 220);
+    bystander.state = 'idle';
+    const initialBystanderHp = bystander.hp;
+
+    const particles = new ParticleSystem();
+    const events = makeEvents();
+
+    combat.executeGrabThrow(player, victim, [victim, bystander], particles, events, [], 1);
+    expect(victim.state).toBe('thrown');
+    expect(victim.vx).toBeGreaterThan(250);
+
+    // Advance physics frames until thrown victim bowls into bystander
+    for (let i = 0; i < 18; i++) {
+      victim.update(0.016, player.x, player.z, 0, 600, {
+        onMeleeAttack: () => {},
+        onSpawnProjectile: () => {},
+      });
+      combat.update(0.016, player, [victim, bystander], [], [], particles, events);
+    }
+
+    expect(bystander.hp).toBeLessThan(initialBystanderHp);
+    expect(combat.comboCount).toBeGreaterThanOrEqual(2);
+  });
+
+  it('executes Final Fight Haggar Spinning Piledriver slam with AoE shockwave', () => {
+    const combat = new CombatSystem();
+    const player = new Player();
+    player.x = 220;
+    player.z = 220;
+    player.facing = 1;
+
+    const victim = new Enemy('boss_blame_dad', 238, 220);
+    const nearby = new Enemy('minion_phone', 275, 224);
+    const victimHp0 = victim.hp;
+    const nearbyHp0 = nearby.hp;
+
+    const particles = new ParticleSystem();
+    const events = makeEvents();
+
+    combat.executePiledriverSlam(player, victim, [victim, nearby], particles, events, []);
+    expect(victim.hp).toBe(victimHp0 - 34);
+    expect(nearby.hp).toBeLessThan(nearbyHp0);
+    expect(combat.score).toBeGreaterThanOrEqual(350);
+  });
 });

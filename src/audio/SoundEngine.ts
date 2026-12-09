@@ -310,6 +310,19 @@ export class SoundEngine {
     this.pitchSweep(260, 70, 0.14, 'sawtooth', 0.11);
   }
 
+  public playGrab(): void {
+    // Snappy arcade collar-grab pop!
+    this.noiseBurst(0.05, 0.12);
+    this.pitchSweep(310, 540, 0.07, 'triangle', 0.1);
+  }
+
+  public playSlam(): void {
+    // Heavy Final Fight ground-slam earthquake thud!
+    this.noiseBurst(0.22, 0.24);
+    this.pitchSweep(180, 36, 0.26, 'sawtooth', 0.19);
+    this.tone(72, 0.2, 'square', 0.12);
+  }
+
   private tone(freq: number, dur: number, type: OscillatorType, vol: number): void {
     if (this.sfxMuted) return;
     this.rawTone(freq, dur, type, vol);

@@ -345,9 +345,28 @@ export class Enemy {
     const scale = this.profile.scale;
     const drawW = Math.round(spr.logicalWidth * scale);
     const drawH = Math.round(spr.logicalHeight * scale);
+    const walkBob =
+      sprites.externalReady && (pose === 'walk0' || pose === 'walk1') && Math.floor(this.animTime * 9) % 2 === 0
+        ? -2
+        : 0;
     const drawX = Math.round(this.x - spr.logicalAnchorX * scale);
-    const drawY = Math.round(this.z - this.y - spr.logicalAnchorY * scale);
-    ctx.drawImage(img, drawX, drawY, drawW, drawH);
+    const drawY = Math.round(this.z - this.y - spr.logicalAnchorY * scale + walkBob);
+
+    if (sprites.externalReady && (pose === 'knockdown' || this.state === 'defeated')) {
+      ctx.save();
+      ctx.translate(Math.round(this.x), Math.round(this.z - this.y - 10));
+      ctx.rotate(-this.facing * 1.32);
+      ctx.drawImage(
+        img,
+        -Math.round(spr.logicalAnchorX * scale),
+        -Math.round(spr.logicalAnchorY * scale) + 12,
+        drawW,
+        drawH,
+      );
+      ctx.restore();
+    } else {
+      ctx.drawImage(img, drawX, drawY, drawW, drawH);
+    }
   }
 
   /**

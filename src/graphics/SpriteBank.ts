@@ -1,7 +1,14 @@
 import { EnemyKind, PickupKind, WeaponId } from '../game/types';
 import {
+  FxKey,
+  LoadedAssets,
+  PICKUP_TO_ASSET,
+  WEAPON_TO_ASSET,
+} from './AssetLoader';
+import {
   BakedSprite,
   bakeSprite,
+  bakeSpriteFromRegion,
   pxCapsule,
   pxCircle,
   pxDot,
@@ -845,6 +852,8 @@ export class SpriteBank {
   public waterCoolerBroken: BakedSprite;
   public supplyBoxIntact: BakedSprite;
   public supplyBoxBroken: BakedSprite;
+  public fx: Partial<Record<FxKey, HTMLImageElement>> = {};
+  public externalReady = false;
 
   constructor() {
     this.player = this.bakePlayerSprites();
@@ -863,6 +872,132 @@ export class SpriteBank {
     this.waterCoolerBroken = this.bakeWaterCooler(true);
     this.supplyBoxIntact = this.bakeSupplyBox(false);
     this.supplyBoxBroken = this.bakeSupplyBox(true);
+  }
+
+  /**
+   * Upgrades procedural sprites to Nano Banana 3 transparent pixel sprite strips.
+   * Any missing asset gracefully keeps its procedural fallback.
+   */
+  public applyExternalAssets(assets: LoadedAssets): void {
+    this.fx = { ...assets.fx };
+
+    // 1. Hero Teacher 8-frame strip: [idle, walk0, walk1, punch, kick, jumpKick, hurt, victory]
+    if (assets.teacherSheet && assets.teacherSheet.naturalWidth >= 512) {
+      const img = assets.teacherSheet;
+      const fw = Math.floor(img.naturalWidth / 8);
+      const fh = img.naturalHeight;
+      const slice = (idx: number) =>
+        bakeSpriteFromRegion(img, idx * fw, 0, fw, fh, 68, 68, 34, 65);
+      const fIdle = slice(0);
+      const fWalk0 = slice(1);
+      const fWalk1 = slice(2);
+      const fPunch = slice(3);
+      const fKick = slice(4);
+      const fJumpKick = slice(5);
+      const fHurt = slice(6);
+      const fVictory = slice(7);
+
+      this.player = {
+        idle: fIdle,
+        idle1: fIdle,
+        walk0: fWalk0,
+        walk1: fIdle,
+        walk2: fWalk1,
+        walk3: fIdle,
+        dash: fJumpKick,
+        jump: fJumpKick,
+        punch1: fPunch,
+        punch2: fPunch,
+        punch3: fPunch,
+        kick: fKick,
+        jumpKick: fJumpKick,
+        grab: fIdle,
+        grabKnee: fKick,
+        swing: fPunch,
+        hurt: fHurt,
+        knockdown: fHurt,
+        victory: fVictory,
+      };
+      this.externalReady = true;
+    }
+
+    // 2. Bosses (4-frame strips) & Minions (3-frame strips)
+    const enemyKinds = Object.keys(this.enemies) as EnemyKind[];
+    for (const kind of enemyKinds) {
+      const img = assets.enemies[kind];
+      if (!img || img.naturalWidth < 256) continue;
+      const isMinion = kind.startsWith('minion_');
+      const isPrincipal = kind === 'boss_principal';
+      const framesCount = isMinion ? 3 : 4;
+      const fw = Math.floor(img.naturalWidth / framesCount);
+      const fh = img.naturalHeight;
+      const logicalSize = isPrincipal ? 80 : isMinion ? 64 : 70;
+      const anchorX = Math.round(logicalSize / 2);
+      const anchorY = logicalSize - 3;
+      const slice = (idx: number) =>
+        bakeSpriteFromRegion(img, idx * fw, 0, fw, fh, logicalSize, logicalSize, anchorX, anchorY);
+
+      if (isMinion) {
+        const fWalk = slice(0);
+        const fAtk = slice(1);
+        const fHurt = slice(2);
+        this.enemies[kind] = {
+          idle: fWalk,
+          walk0: fWalk,
+          walk1: fWalk,
+          windup: fWalk,
+          attack: fAtk,
+          hurt: fHurt,
+          knockdown: fHurt,
+          special: fHurt,
+        };
+      } else {
+        const fIdle = slice(0);
+        const fWalk = slice(1);
+        const fAtk = slice(2);
+        const fHurt = slice(3);
+        this.enemies[kind] = {
+          idle: fIdle,
+          walk0: fWalk,
+          walk1: fIdle,
+          windup: fIdle,
+          attack: fAtk,
+          hurt: fHurt,
+          knockdown: fHurt,
+          special: fHurt,
+        };
+      }
+    }
+
+    // 3. Props, Pickups & Weapon Icons
+    const p = assets.props;
+    const single = (
+      img: HTMLImageElement | undefined,
+      lw: number,
+      lh: number,
+      ax: number,
+      ay: number,
+    ): BakedSprite | null => {
+      if (!img || img.naturalWidth < 16) return null;
+      return bakeSpriteFromRegion(img, 0, 0, img.naturalWidth, img.naturalHeight, lw, lh, ax, ay);
+    };
+
+    this.trashBinIntact = single(p.trash_bin_intact, 42, 42, 21, 40) ?? this.trashBinIntact;
+    this.trashBinStuffed = single(p.trash_bin_stuffed, 42, 50, 21, 48) ?? this.trashBinStuffed;
+    this.waterCoolerIntact = single(p.water_cooler_intact, 42, 50, 21, 48) ?? this.waterCoolerIntact;
+    this.waterCoolerBroken = single(p.water_cooler_broken, 42, 42, 21, 40) ?? this.waterCoolerBroken;
+    this.supplyBoxIntact = single(p.supply_box_intact, 36, 36, 18, 34) ?? this.supplyBoxIntact;
+    this.supplyBoxBroken = single(p.supply_box_broken, 36, 30, 18, 28) ?? this.supplyBoxBroken;
+
+    (['thermos', 'coffee', 'chalk'] as PickupKind[]).forEach((k) => {
+      const loaded = single(p[PICKUP_TO_ASSET[k]], 24, 24, 12, 21);
+      if (loaded) this.pickups[k] = loaded;
+    });
+
+    (['fists', 'snackBox', 'examPapers', 'ductTape', 'giantPointer'] as WeaponId[]).forEach((w) => {
+      const loaded = single(p[WEAPON_TO_ASSET[w]], 26, 26, 13, 13);
+      if (loaded) this.weaponIcons[w] = loaded;
+    });
   }
 
   private bakePlayerSprites(): Record<PlayerPose, BakedSprite> {

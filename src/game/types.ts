@@ -104,6 +104,9 @@ export interface WaveEnemySpawn {
 export interface WaveDef {
   id: number;
   zone: ZoneId;
+  stageTitle: string;
+  stageSubtitle: string;
+  tacticalTip: string;
   triggerX: number;
   lockMinX: number;
   lockMaxX: number;

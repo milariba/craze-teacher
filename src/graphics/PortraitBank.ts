@@ -242,8 +242,8 @@ function drawBossPortrait(ctx: CanvasRenderingContext2D, kind: EnemyKind): void 
 }
 
 export class PortraitBank {
-  public teacher: Record<TeacherMood, HTMLCanvasElement>;
-  public bosses: Partial<Record<EnemyKind, HTMLCanvasElement>> = {};
+  public teacher: Record<TeacherMood, HTMLCanvasElement | HTMLImageElement>;
+  public bosses: Partial<Record<EnemyKind, HTMLCanvasElement | HTMLImageElement>> = {};
 
   constructor() {
     this.teacher = {
@@ -263,6 +263,26 @@ export class PortraitBank {
     ];
     for (const k of bossKinds) {
       this.bosses[k] = bakePortrait((ctx) => drawBossPortrait(ctx, k));
+    }
+  }
+
+  public applyExternalPortraits(portraits: Record<string, HTMLImageElement>): void {
+    if (portraits.teacher_normal) this.teacher.normal = portraits.teacher_normal;
+    if (portraits.teacher_hurt) this.teacher.hurt = portraits.teacher_hurt;
+    if (portraits.teacher_rage) this.teacher.rage = portraits.teacher_rage;
+    const bossKinds: EnemyKind[] = [
+      'boss_snack_mom',
+      'boss_blame_dad',
+      'boss_group_mom',
+      'boss_complaint_dad',
+      'boss_form_director',
+      'boss_dean',
+      'boss_principal',
+    ];
+    for (const k of bossKinds) {
+      if (portraits[k]) {
+        this.bosses[k] = portraits[k];
+      }
     }
   }
 }

@@ -1,4 +1,4 @@
-import { LOGICAL_HEIGHT, LOGICAL_WIDTH, WEAPONS, WORLD_WIDTH } from '../game/constants';
+import { ENEMY_PROFILES, LOGICAL_HEIGHT, LOGICAL_WIDTH, WAVES, WEAPONS, WORLD_WIDTH } from '../game/constants';
 import { EndlessRecord, GameMode, PlayStyle } from '../game/types';
 import { CombatSystem } from '../combat/CombatSystem';
 import { Enemy } from '../entities/Enemy';
@@ -9,6 +9,66 @@ import { EndlessManager } from '../world/EndlessManager';
 import { StageManager } from '../world/StageManager';
 
 export class HudRenderer {
+  private titleKeyart?: HTMLImageElement;
+  private titleLogo?: HTMLImageElement;
+
+  public applyExternalUiAssets(
+    titleKeyart?: HTMLImageElement,
+    titleLogo?: HTMLImageElement,
+  ): void {
+    this.titleKeyart = titleKeyart;
+    this.titleLogo = titleLogo;
+  }
+
+  public renderLoading(ctx: CanvasRenderingContext2D, ratio: number, time: number): void {
+    ctx.fillStyle = '#0e0b16';
+    ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+
+    // Subtle sunset accent glow
+    const grad = ctx.createRadialGradient(
+      LOGICAL_WIDTH / 2,
+      LOGICAL_HEIGHT / 2 - 12,
+      10,
+      LOGICAL_WIDTH / 2,
+      LOGICAL_HEIGHT / 2,
+      190,
+    );
+    grad.addColorStop(0, 'rgba(247, 178, 89, 0.22)');
+    grad.addColorStop(1, 'rgba(14, 11, 22, 0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#ffe066';
+    ctx.font = '900 18px "PingFang SC", "Microsoft YaHei", sans-serif';
+    ctx.fillText('发疯的老师 · 按时下班', LOGICAL_WIDTH / 2, 108);
+
+    ctx.fillStyle = '#a8b8d0';
+    ctx.font = 'bold 8px "PingFang SC", "Microsoft YaHei", sans-serif';
+    const dots = '.'.repeat(1 + (Math.floor(time * 3) % 3));
+    ctx.fillText(`正在加载精绘像素资产与 Lyria 原声配乐${dots}`, LOGICAL_WIDTH / 2, 128);
+
+    const bw = 200;
+    const bx = LOGICAL_WIDTH / 2 - bw / 2;
+    const by = 142;
+    ctx.fillStyle = 'rgba(26, 20, 38, 0.95)';
+    ctx.fillRect(bx, by, bw, 12);
+    ctx.strokeStyle = '#ffd166';
+    ctx.lineWidth = 1.2;
+    ctx.strokeRect(bx, by, bw, 12);
+
+    const fillW = Math.round((bw - 4) * Math.max(0.05, Math.min(1, ratio)));
+    const barGrad = ctx.createLinearGradient(bx, by, bx + bw, by);
+    barGrad.addColorStop(0, '#f77f00');
+    barGrad.addColorStop(1, '#ffe066');
+    ctx.fillStyle = barGrad;
+    ctx.fillRect(bx + 2, by + 2, fillW, 8);
+
+    ctx.fillStyle = '#fff5e0';
+    ctx.font = 'bold 8px monospace';
+    ctx.fillText(`${Math.round(ratio * 100)}%`, LOGICAL_WIDTH / 2, by + 25);
+  }
+
   public renderTitle(
     ctx: CanvasRenderingContext2D,
     time: number,
@@ -16,134 +76,131 @@ export class HudRenderer {
     selectedStyle: PlayStyle,
     endlessRecord: EndlessRecord,
   ): void {
-    // Rich sunset arcade backdrop
-    const bands = [
-      { y: 0, h: 40, c: '#261433' },
-      { y: 40, h: 40, c: '#542547' },
-      { y: 80, h: 42, c: '#a63e45' },
-      { y: 122, h: 44, c: '#e07241' },
-      { y: 166, h: 44, c: '#f7b259' },
-      { y: 210, h: 60, c: '#2c1e2e' },
-    ];
-    for (const b of bands) {
-      ctx.fillStyle = b.c;
-      ctx.fillRect(0, b.y, LOGICAL_WIDTH, b.h);
+    if (this.titleKeyart && this.titleKeyart.naturalWidth > 0) {
+      // Full-bleed Nano Banana 3 HD Pixel Key Art!
+      ctx.save();
+      ctx.imageSmoothingEnabled = true;
+      ctx.drawImage(this.titleKeyart, 0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+      ctx.restore();
+
+      // Subtle atmospheric dark-glass vignette at top & bottom for crisp UI contrast
+      const topGrad = ctx.createLinearGradient(0, 0, 0, 74);
+      topGrad.addColorStop(0, 'rgba(12, 10, 22, 0.52)');
+      topGrad.addColorStop(1, 'rgba(12, 10, 22, 0)');
+      ctx.fillStyle = topGrad;
+      ctx.fillRect(0, 0, LOGICAL_WIDTH, 74);
+
+      const botGrad = ctx.createLinearGradient(0, 178, 0, LOGICAL_HEIGHT);
+      botGrad.addColorStop(0, 'rgba(12, 10, 22, 0)');
+      botGrad.addColorStop(0.35, 'rgba(12, 10, 22, 0.72)');
+      botGrad.addColorStop(1, 'rgba(10, 8, 18, 0.94)');
+      ctx.fillStyle = botGrad;
+      ctx.fillRect(0, 178, LOGICAL_WIDTH, LOGICAL_HEIGHT - 178);
+    } else {
+      // Procedural sunset fallback while assets load
+      const bands = [
+        { y: 0, h: 40, c: '#261433' },
+        { y: 40, h: 40, c: '#542547' },
+        { y: 80, h: 42, c: '#a63e45' },
+        { y: 122, h: 44, c: '#e07241' },
+        { y: 166, h: 44, c: '#f7b259' },
+        { y: 210, h: 60, c: '#2c1e2e' },
+      ];
+      for (const b of bands) {
+        ctx.fillStyle = b.c;
+        ctx.fillRect(0, b.y, LOGICAL_WIDTH, b.h);
+      }
+
+      const heroPose = Math.floor(time * 2.5) % 2 === 0 ? 'kick' : 'punch3';
+      const heroSpr = sprites.player[heroPose];
+      ctx.drawImage(heroSpr.canvas, 74, 128, heroSpr.logicalWidth * 1.48, heroSpr.logicalHeight * 1.48);
+
+      const bossSpr = sprites.enemies.boss_principal.attack;
+      ctx.drawImage(bossSpr.flipped, 332, 128, bossSpr.logicalWidth * 1.48, bossSpr.logicalHeight * 1.48);
     }
 
-    // Setting pixel sun behind title
-    ctx.fillStyle = '#ffe599';
-    ctx.fillRect(LOGICAL_WIDTH / 2 - 42, 112, 84, 54);
-    ctx.fillStyle = '#fff5cc';
-    ctx.fillRect(LOGICAL_WIDTH / 2 - 32, 120, 64, 42);
-
-    // School skyline silhouette
-    ctx.fillStyle = '#241629';
-    ctx.fillRect(0, 186, LOGICAL_WIDTH, 28);
-    ctx.fillRect(28, 152, 86, 36);
-    ctx.fillRect(362, 148, 92, 40);
-    // Warm lit classroom windows
-    ctx.fillStyle = '#ffd166';
-    for (let x = 38; x < 104; x += 16) {
-      ctx.fillRect(x, 160, 8, 9);
-      ctx.fillRect(x, 173, 8, 8);
+    // Crisp Nano Banana 3 Transparent Pixel Arcade Title Logo (with gentle float)
+    const logoBob = Math.sin(time * 2.4) * 2.2;
+    if (this.titleLogo && this.titleLogo.naturalWidth > 0) {
+      ctx.save();
+      ctx.imageSmoothingEnabled = true;
+      const logoH = 74;
+      const logoW = Math.round((this.titleLogo.naturalWidth / this.titleLogo.naturalHeight) * logoH);
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.65)';
+      ctx.shadowBlur = 10;
+      ctx.drawImage(
+        this.titleLogo,
+        Math.round(LOGICAL_WIDTH / 2 - logoW / 2),
+        Math.round(10 + logoBob),
+        logoW,
+        logoH,
+      );
+      ctx.restore();
+    } else {
+      ctx.textAlign = 'center';
+      ctx.font = '900 26px "PingFang SC", "Microsoft YaHei", monospace';
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = '#180c1c';
+      ctx.strokeText('发疯的老师', LOGICAL_WIDTH / 2, 58);
+      ctx.fillStyle = '#ffe066';
+      ctx.fillText('发疯的老师', LOGICAL_WIDTH / 2, 58);
     }
-    for (let x = 372; x < 444; x += 16) {
-      ctx.fillRect(x, 156, 8, 9);
-      ctx.fillRect(x, 170, 8, 8);
-    }
 
-    // Hero 32-bit Hi-Bit pixel teacher doing dynamic kick pose on left, Principal on right!
-    const heroPose = Math.floor(time * 2.5) % 2 === 0 ? 'kick' : 'punch3';
-    const heroSpr = sprites.player[heroPose];
-    ctx.drawImage(
-      heroSpr.canvas,
-      74,
-      128,
-      heroSpr.logicalWidth * 1.48,
-      heroSpr.logicalHeight * 1.48,
-    );
-
-    const bossSpr = sprites.enemies.boss_principal.attack;
-    ctx.drawImage(
-      bossSpr.flipped,
-      332,
-      128,
-      bossSpr.logicalWidth * 1.48,
-      bossSpr.logicalHeight * 1.48,
-    );
-
-    // Arcade Title Logo
-    ctx.textAlign = 'center';
-    ctx.font = '900 26px "PingFang SC", "Microsoft YaHei", monospace';
-    ctx.lineWidth = 5;
-    ctx.strokeStyle = '#180c1c';
-    ctx.strokeText('发疯的老师', LOGICAL_WIDTH / 2, 62);
-    ctx.fillStyle = '#ffe066';
-    ctx.fillText('发疯的老师', LOGICAL_WIDTH / 2, 62);
-
-    // Subtitle Ribbon
-    ctx.fillStyle = '#d62828';
-    ctx.fillRect(LOGICAL_WIDTH / 2 - 96, 72, 192, 20);
-    ctx.strokeStyle = '#ffd166';
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(LOGICAL_WIDTH / 2 - 96, 72, 192, 20);
-    ctx.fillStyle = '#fff8e8';
-    ctx.font = 'bold 10px "PingFang SC", "Microsoft YaHei", monospace';
-    ctx.fillText('任务：按时下班 · 16-BIT 双截龙版', LOGICAL_WIDTH / 2, 86);
-
-    // Stars row
-    this.drawStars(ctx, LOGICAL_WIDTH / 2 - 36, 102, 5, time);
-
-    // Two selectable Mode Cards (Story vs 05:30 Endless Morning Exercise!)
-    const pulse = 0.8 + 0.2 * Math.sin(time * 5);
+    // Two sleek Cyber Steel-style dark-glass Mode Cards
+    const pulse = 0.88 + 0.12 * Math.sin(time * 5);
     const storySel = selectedStyle === 'story';
     const endlessSel = selectedStyle === 'endless';
 
     // Left Card: Story Mode
     ctx.save();
-    ctx.globalAlpha = storySel ? pulse : 0.84;
-    ctx.fillStyle = storySel ? 'rgba(34, 20, 44, 0.95)' : 'rgba(20, 12, 28, 0.82)';
-    ctx.fillRect(34, 204, 198, 34);
-    ctx.strokeStyle = storySel ? '#ffe066' : '#6c4d66';
-    ctx.lineWidth = storySel ? 2 : 1;
-    ctx.strokeRect(34, 204, 198, 34);
+    ctx.globalAlpha = storySel ? pulse : 0.88;
+    ctx.fillStyle = storySel ? 'rgba(18, 22, 36, 0.94)' : 'rgba(14, 16, 28, 0.84)';
+    ctx.fillRect(34, 198, 198, 40);
+    ctx.fillStyle = storySel ? '#ffe066' : '#58627a';
+    ctx.fillRect(34, 198, 198, 2.5);
+    ctx.strokeStyle = storySel ? '#ffe066' : 'rgba(160, 178, 210, 0.35)';
+    ctx.lineWidth = storySel ? 1.6 : 1;
+    ctx.strokeRect(34.5, 198.5, 197, 39);
     ctx.textAlign = 'center';
-    ctx.fillStyle = storySel ? '#ffe066' : '#e6d6e2';
-    ctx.font = 'bold 10px "PingFang SC", "Microsoft YaHei", sans-serif';
-    ctx.fillText(storySel ? '▶ [1] 主线：按时下班' : '[1] 主线：按时下班', 133, 219);
-    ctx.fillStyle = '#cbb8c8';
+    ctx.fillStyle = storySel ? '#ffe066' : '#eef3ff';
+    ctx.font = '900 10.5px "PingFang SC", "Microsoft YaHei", sans-serif';
+    ctx.fillText(storySel ? '▶ [1] 主线：按时下班' : '[1] 主线：按时下班', 133, 216);
+    ctx.fillStyle = '#c4d0e6';
     ctx.font = 'bold 7.5px "PingFang SC", "Microsoft YaHei", sans-serif';
-    ctx.fillText('3大夕阳场景 · 7位原版头目', 133, 232);
+    ctx.fillText('3大夕阳高清场景 · 7位原版头目 · 专属终结技', 133, 230);
     ctx.restore();
 
     // Right Card: 05:30 Morning Exercise Endless Mode
     ctx.save();
-    ctx.globalAlpha = endlessSel ? pulse : 0.84;
-    ctx.fillStyle = endlessSel ? 'rgba(22, 30, 62, 0.96)' : 'rgba(18, 22, 42, 0.84)';
-    ctx.fillRect(248, 204, 198, 34);
-    ctx.strokeStyle = endlessSel ? '#7bdff2' : '#4a5a85';
-    ctx.lineWidth = endlessSel ? 2 : 1;
-    ctx.strokeRect(248, 204, 198, 34);
+    ctx.globalAlpha = endlessSel ? pulse : 0.88;
+    ctx.fillStyle = endlessSel ? 'rgba(14, 24, 46, 0.95)' : 'rgba(14, 18, 34, 0.84)';
+    ctx.fillRect(248, 198, 198, 40);
+    ctx.fillStyle = endlessSel ? '#7bdff2' : '#4a608a';
+    ctx.fillRect(248, 198, 198, 2.5);
+    ctx.strokeStyle = endlessSel ? '#7bdff2' : 'rgba(123, 223, 242, 0.32)';
+    ctx.lineWidth = endlessSel ? 1.6 : 1;
+    ctx.strokeRect(248.5, 198.5, 197, 39);
     ctx.textAlign = 'center';
-    ctx.fillStyle = endlessSel ? '#a8f0ff' : '#cbd9f0';
-    ctx.font = 'bold 10px "PingFang SC", "Microsoft YaHei", sans-serif';
-    ctx.fillText(endlessSel ? '▶ [2] 05:30 早操无尽' : '[2] 05:30 早操无尽', 347, 219);
+    ctx.fillStyle = endlessSel ? '#a8f0ff' : '#d5e6ff';
+    ctx.font = '900 10.5px "PingFang SC", "Microsoft YaHei", sans-serif';
+    ctx.fillText(endlessSel ? '▶ [2] 05:30 早操无尽' : '[2] 05:30 早操无尽', 347, 216);
     ctx.fillStyle = '#ffd166';
     ctx.font = 'bold 7.5px "PingFang SC", "Microsoft YaHei", sans-serif';
     const recText =
       endlessRecord.bestWave > 0
-        ? `最高: 第${endlessRecord.bestWave}节 · ${endlessRecord.bestScore}分`
-        : '全武器解锁 · 黎明操场生存';
-    ctx.fillText(recText, 347, 232);
+        ? `最高纪录: 第${endlessRecord.bestWave}节 · ${endlessRecord.bestScore}分`
+        : '全武器解锁 · 黎明操场广播体操生存';
+    ctx.fillText(recText, 347, 230);
     ctx.restore();
 
+    // Clean bottom control strip
     ctx.textAlign = 'center';
-    ctx.fillStyle = '#e6d6e2';
+    ctx.fillStyle = '#d8e0f0';
     ctx.font = 'bold 7.5px "PingFang SC", "Microsoft YaHei", sans-serif';
     ctx.fillText(
-      '方向键/1/2切换模式 · ENTER/点击开打 · Shift极限闪避 · Q武器轮盘',
+      '1/2或方向键切模式 · ENTER/点击开打 · Shift极限闪避 · Q武器轮盘 · L终结技',
       LOGICAL_WIDTH / 2,
-      254,
+      255,
     );
   }
 
@@ -168,7 +225,7 @@ export class HudRenderer {
     ctx.lineWidth = 1.2;
     ctx.strokeRect(8.5, 7.5, 151, 39);
 
-    // Dynamic 3-mood Teacher Bust Portrait!
+    // Dynamic 3-mood Teacher Bust Portrait (240x240 Nano Banana 3 HD pixel art!)
     const mood: TeacherMood =
       player.rage >= player.maxRage
         ? 'rage'
@@ -176,7 +233,10 @@ export class HudRenderer {
           ? 'hurt'
           : 'normal';
     const portraitImg = portraits.teacher[mood];
+    ctx.save();
+    ctx.imageSmoothingEnabled = true;
     ctx.drawImage(portraitImg, 11, 10, 34, 34);
+    ctx.restore();
     ctx.strokeStyle = mood === 'rage' ? '#ffe066' : '#9c6f87';
     ctx.lineWidth = 1;
     ctx.strokeRect(11.5, 10.5, 33, 33);
@@ -356,14 +416,17 @@ export class HudRenderer {
     ctx.lineWidth = 1;
     ctx.strokeRect(wx + 0.5, wy + 0.5, 87, 23);
     const wIcon = sprites.weaponIcons[player.weapon];
-    ctx.drawImage(wIcon.canvas, wx + 3, wy + 2);
+    ctx.save();
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(wIcon.canvas, wx + 4, wy + 2, 20, 20);
+    ctx.restore();
     ctx.textAlign = 'left';
     ctx.fillStyle = '#ffe066';
     ctx.font = 'bold 8.5px "PingFang SC", "Microsoft YaHei", sans-serif';
-    ctx.fillText(WEAPONS[player.weapon].shortName, wx + 26, wy + 11.5);
+    ctx.fillText(WEAPONS[player.weapon].shortName, wx + 28, wy + 11.5);
     ctx.fillStyle = '#e0cfe0';
     ctx.font = 'bold 7px "PingFang SC", "Microsoft YaHei", sans-serif';
-    ctx.fillText('Q 武器轮盘', wx + 26, wy + 20.5);
+    ctx.fillText('Q 武器轮盘', wx + 28, wy + 20.5);
 
     // --- BOTTOM-CENTER: Active Named Boss HP Bar WITH 32-bit Boss Portrait! ---
     const boss = enemies.find(
@@ -382,7 +445,10 @@ export class HudRenderer {
 
       const bossPort = portraits.bosses[boss.kind];
       if (bossPort) {
+        ctx.save();
+        ctx.imageSmoothingEnabled = true;
         ctx.drawImage(bossPort, boxX + 3, by - 9, 22, 22);
+        ctx.restore();
         ctx.strokeStyle = boss.profile.tagColor;
         ctx.lineWidth = 1;
         ctx.strokeRect(boxX + 3.5, by - 8.5, 21, 21);
@@ -429,8 +495,8 @@ export class HudRenderer {
       ctx.fillText(toast, LOGICAL_WIDTH / 2, 56);
     }
 
-    // --- FINISHER COMIC CUT-IN BANNER (Dual 32-bit Arcade Portraits!) ---
-    if (combat.cutInTimer > 0 && combat.cutInText) {
+    // --- FINISHER COMIC CUT-IN BANNER (Dual 240x240 HD Arcade Portraits!) ---
+    if (mode !== 'victory' && combat.cutInTimer > 0 && combat.cutInText) {
       ctx.fillStyle = 'rgba(14, 6, 20, 0.86)';
       ctx.fillRect(0, 92, LOGICAL_WIDTH, 56);
       ctx.fillStyle = '#ffd166';
@@ -438,7 +504,10 @@ export class HudRenderer {
       ctx.fillRect(0, 146, LOGICAL_WIDTH, 2);
 
       // Left: Raging Teacher Cut-In Portrait!
+      ctx.save();
+      ctx.imageSmoothingEnabled = true;
       ctx.drawImage(portraits.teacher.rage, 36, 97, 46, 46);
+      ctx.restore();
       ctx.strokeStyle = '#ffe066';
       ctx.lineWidth = 1.5;
       ctx.strokeRect(36, 97, 46, 46);
@@ -446,7 +515,10 @@ export class HudRenderer {
       // Right: Target Boss Cut-In Portrait!
       const bossPort = combat.cutInBossKind ? portraits.bosses[combat.cutInBossKind] : null;
       if (bossPort) {
+        ctx.save();
+        ctx.imageSmoothingEnabled = true;
         ctx.drawImage(bossPort, LOGICAL_WIDTH - 82, 97, 46, 46);
+        ctx.restore();
         ctx.strokeStyle = '#ff595e';
         ctx.lineWidth = 1.5;
         ctx.strokeRect(LOGICAL_WIDTH - 82, 97, 46, 46);
@@ -467,6 +539,11 @@ export class HudRenderer {
       }
     }
 
+    // --- CYBER STEEL-STYLE STAGE BRIEFING CARD ---
+    if (!isEndless && mode === 'playing' && stage.activeBriefing && stage.briefingTimer > 0) {
+      this.renderStageBriefing(ctx, stage, portraits);
+    }
+
     // --- OVERLAYS: PAUSE / GAME OVER / VICTORY ---
     if (mode === 'paused') {
       this.renderOverlayBox(ctx, '游戏暂停', '按 P / ESC 继续战斗', '#ffd166');
@@ -484,6 +561,130 @@ export class HudRenderer {
     } else if (mode === 'victory') {
       this.renderVictoryOverlay(ctx, combat, stage);
     }
+  }
+
+  private renderStageBriefing(
+    ctx: CanvasRenderingContext2D,
+    stage: StageManager,
+    portraits: PortraitBank,
+  ): void {
+    const wave = stage.activeBriefing;
+    if (!wave) return;
+    const bossProfile = ENEMY_PROFILES[wave.bossKind];
+    const ratio = Math.max(0, Math.min(1, stage.briefingTimer / stage.briefingDuration));
+    const fadeAlpha = stage.briefingTimer < 0.25 ? stage.briefingTimer / 0.25 : 1;
+
+    ctx.save();
+    ctx.globalAlpha = fadeAlpha;
+
+    // Subtle dark vignette backdrop
+    ctx.fillStyle = 'rgba(8, 11, 20, 0.45)';
+    ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+
+    // Centered sleek Cyber Steel dark-glass briefing card
+    const cw = 264;
+    const ch = 124;
+    const cx = Math.round(LOGICAL_WIDTH / 2 - cw / 2);
+    const cy = Math.round(LOGICAL_HEIGHT / 2 - ch / 2 - 6);
+
+    ctx.fillStyle = 'rgba(13, 18, 32, 0.94)';
+    ctx.fillRect(cx, cy, cw, ch);
+    // Top cyan/gold accent strip
+    const topBar = ctx.createLinearGradient(cx, cy, cx + cw, cy);
+    topBar.addColorStop(0, '#ffd166');
+    topBar.addColorStop(0.5, '#7bdff2');
+    topBar.addColorStop(1, '#ffd166');
+    ctx.fillStyle = topBar;
+    ctx.fillRect(cx, cy, cw, 2.5);
+    ctx.strokeStyle = 'rgba(123, 223, 242, 0.55)';
+    ctx.lineWidth = 1.2;
+    ctx.strokeRect(cx + 0.5, cy + 0.5, cw - 1, ch - 1);
+
+    // Header: DEPLOYMENT READY / STAGE 0X / 07
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#7bdff2';
+    ctx.font = 'bold 7px monospace';
+    ctx.fillText(
+      `STAGE 0${wave.id} / 0${WAVES.length}  ·  准备迎战`,
+      LOGICAL_WIDTH / 2,
+      cy + 14,
+    );
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '900 13.5px "PingFang SC", "Microsoft YaHei", sans-serif';
+    ctx.fillText(wave.stageTitle, LOGICAL_WIDTH / 2, cy + 31);
+
+    ctx.fillStyle = '#ffd166';
+    ctx.font = 'bold 7.5px "PingFang SC", "Microsoft YaHei", sans-serif';
+    ctx.fillText(wave.stageSubtitle, LOGICAL_WIDTH / 2, cy + 43);
+
+    // Inner Boss Briefing Sub-Panel
+    const bx = cx + 14;
+    const by = cy + 50;
+    const bw = cw - 28;
+    const bh = 46;
+    ctx.fillStyle = 'rgba(22, 30, 50, 0.9)';
+    ctx.fillRect(bx, by, bw, bh);
+    ctx.strokeStyle = bossProfile.tagColor;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(bx + 0.5, by + 0.5, bw - 1, bh - 1);
+
+    // Boss 240x240 HD Pixel Portrait
+    const bossPort = portraits.bosses[wave.bossKind];
+    if (bossPort) {
+      ctx.save();
+      ctx.imageSmoothingEnabled = true;
+      ctx.drawImage(bossPort, bx + 5, by + 5, 36, 36);
+      ctx.restore();
+      ctx.strokeStyle = bossProfile.tagColor;
+      ctx.strokeRect(bx + 5, by + 5, 36, 36);
+    }
+
+    // Boss Name + Quote + Tactical Tip
+    const tx = bx + 48;
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#ff9f1c';
+    ctx.font = 'bold 7px "PingFang SC", "Microsoft YaHei", sans-serif';
+    ctx.fillText(`本波头目 · ${bossProfile.name}   (HP ${bossProfile.maxHp})`, tx, by + 13);
+
+    ctx.fillStyle = '#e8eefc';
+    ctx.font = 'bold 7.5px "PingFang SC", "Microsoft YaHei", sans-serif';
+    ctx.fillText(`“${bossProfile.introLine}”`, tx, by + 26, bw - 54);
+
+    ctx.fillStyle = '#7bdff2';
+    ctx.font = 'bold 7px "PingFang SC", "Microsoft YaHei", sans-serif';
+    ctx.fillText(`💡 ${wave.tacticalTip}`, tx, by + 39, bw - 54);
+
+    // Countdown Ring & Skip Hint
+    const ringX = cx + 26;
+    const ringY = cy + ch - 13;
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(ringX, ringY, 7, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#ffd166';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(ringX, ringY, 7, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ratio);
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#ffd166';
+    ctx.font = '900 7px monospace';
+    ctx.fillText(`${Math.ceil(stage.briefingTimer)}`, ringX, ringY + 2.5);
+
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#b4c2dc';
+    ctx.font = 'bold 7px "PingFang SC", "Microsoft YaHei", sans-serif';
+    ctx.fillText(
+      `即将开打 (${stage.briefingTimer.toFixed(1)}s) · 按任意攻击键或点击立即跳过`,
+      ringX + 14,
+      ringY + 2.5,
+    );
+
+    ctx.restore();
   }
 
   private renderEndlessGameOver(

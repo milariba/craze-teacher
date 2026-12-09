@@ -273,3 +273,40 @@ export function bakeSprite(
     logicalAnchorY: anchorY / density,
   };
 }
+
+/**
+ * Slices a single frame from a loaded transparent PNG sprite strip into a BakedSprite
+ * with cached horizontal flip & white hit-flash variants.
+ */
+export function bakeSpriteFromRegion(
+  img: HTMLImageElement,
+  sx: number,
+  sy: number,
+  sw: number,
+  sh: number,
+  logicalWidth: number,
+  logicalHeight: number,
+  logicalAnchorX: number,
+  logicalAnchorY: number,
+): BakedSprite {
+  const { canvas, ctx } = createPixelCanvas(sw, sh);
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(img, sx, sy, sw, sh, 0, 0, sw, sh);
+  const flipped = flipCanvasHorizontal(canvas);
+  const flash = createWhiteFlash(canvas);
+  const flashFlipped = flipCanvasHorizontal(flash);
+  return {
+    canvas,
+    flipped,
+    flash,
+    flashFlipped,
+    width: sw,
+    height: sh,
+    anchorX: Math.round((logicalAnchorX / logicalWidth) * sw),
+    anchorY: Math.round((logicalAnchorY / logicalHeight) * sh),
+    logicalWidth,
+    logicalHeight,
+    logicalAnchorX,
+    logicalAnchorY,
+  };
+}

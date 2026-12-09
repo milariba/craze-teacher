@@ -261,6 +261,9 @@ export const WAVES: WaveDef[] = [
   {
     id: 1,
     zone: 'office',
+    stageTitle: '教师办公室 · 零食风波',
+    stageSubtitle: '17:29 下班铃即将打响',
+    tacticalTip: '击破后解锁【零食箱】，按 K 可远程投掷穿透杂兵！',
     triggerX: 110,
     lockMinX: 0,
     lockMaxX: 520,
@@ -273,6 +276,9 @@ export const WAVES: WaveDef[] = [
   {
     id: 2,
     zone: 'office',
+    stageTitle: '教师办公室 · 甩锅风暴',
+    stageSubtitle: '“我家娃在家可乖了！”',
+    tacticalTip: '靠近敌人自动抓取，按 J 膝击连打；击破解锁【一沓试卷】！',
     triggerX: 520,
     lockMinX: 430,
     lockMaxX: 930,
@@ -285,6 +291,9 @@ export const WAVES: WaveDef[] = [
   {
     id: 3,
     zone: 'office',
+    stageTitle: '教师办公室 · 家长群轰炸',
+    stageSubtitle: '99+ 未读红点正在逼近',
+    tacticalTip: '注意闪避绿气泡弹幕，击破解锁【封口黄胶带】全员禁言！',
     triggerX: 880,
     lockMinX: 800,
     lockMaxX: 1280,
@@ -297,6 +306,9 @@ export const WAVES: WaveDef[] = [
   {
     id: 4,
     zone: 'hallway',
+    stageTitle: '夕阳走廊 · 投诉狙击',
+    stageSubtitle: '通缉星级上升 · 垃圾桶已就位',
+    tacticalTip: '血量见底按 L 触发专属终结技，把投诉爸倒插绿色垃圾桶！',
     triggerX: 1410,
     lockMinX: 1320,
     lockMaxX: 1810,
@@ -309,6 +321,9 @@ export const WAVES: WaveDef[] = [
   {
     id: 5,
     zone: 'hallway',
+    stageTitle: '夕阳走廊 · 表格地狱',
+    stageSubtitle: '十点前交表 · 错一格全校通报',
+    tacticalTip: '按 Q 切【黄胶带】可给主任贴上 5 秒禁言封条打断表格弹幕！',
     triggerX: 1820,
     lockMinX: 1730,
     lockMaxX: 2210,
@@ -322,6 +337,9 @@ export const WAVES: WaveDef[] = [
   {
     id: 6,
     zone: 'hallway',
+    stageTitle: '走廊尽头 · 玻璃门死斗',
+    stageSubtitle: '五级通缉 · 推门听课警告',
+    tacticalTip: '红叹号亮起瞬间按 Shift 触发子弹时间极限闪避反击！',
     triggerX: 2190,
     lockMinX: 2100,
     lockMaxX: 2580,
@@ -334,6 +352,9 @@ export const WAVES: WaveDef[] = [
   {
     id: 7,
     zone: 'gate',
+    stageTitle: '阳光中学校门 · 终极决战',
+    stageSubtitle: '最终头目 · 跨出校门即准时下班',
+    tacticalTip: '神器【大教鞭】已自动装备！挥棒可把校长成绩单反弹成全垒打！',
     triggerX: 2820,
     lockMinX: 2740,
     lockMaxX: 3320,

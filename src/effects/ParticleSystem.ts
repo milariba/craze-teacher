@@ -1,3 +1,5 @@
+import { FxKey } from '../graphics/AssetLoader';
+
 export interface Particle {
   x: number;
   y: number;
@@ -13,6 +15,17 @@ export interface Particle {
   maxLife: number;
   gravity: number;
   flutter?: boolean;
+}
+
+export interface SpriteFx {
+  kind: FxKey;
+  x: number;
+  y: number;
+  z: number;
+  size: number;
+  elapsed: number;
+  duration: number;
+  frames: number;
 }
 
 export interface FloatingText {
@@ -31,14 +44,44 @@ export interface FloatingText {
 export class ParticleSystem {
   public particles: Particle[] = [];
   public texts: FloatingText[] = [];
+  public spriteFx: SpriteFx[] = [];
 
   public reset(): void {
     this.particles = [];
     this.texts = [];
+    this.spriteFx = [];
+  }
+
+  public spawnSpriteFx(
+    kind: FxKey,
+    x: number,
+    y: number,
+    z: number,
+    size = 38,
+    duration = 0.24,
+  ): void {
+    this.spriteFx.push({
+      kind,
+      x,
+      y,
+      z,
+      size,
+      elapsed: 0,
+      duration,
+      frames: 4,
+    });
   }
 
   public spawnHitSpark(x: number, y: number, z: number, heavy: boolean): void {
-    const count = heavy ? 12 : 6;
+    this.spawnSpriteFx(
+      heavy ? 'heavy_impact' : 'hit_spark',
+      x,
+      y,
+      z,
+      heavy ? 52 : 34,
+      heavy ? 0.28 : 0.2,
+    );
+    const count = heavy ? 10 : 5;
     const colors = heavy
       ? ['#fff8d6', '#ffd166', '#ff7b00', '#ff3b3b']
       : ['#ffffff', '#ffe599', '#ffad5a'];
@@ -62,6 +105,7 @@ export class ParticleSystem {
   }
 
   public spawnSnackExplosion(x: number, y: number, z: number): void {
+    this.spawnSpriteFx('ko_explosion', x, y + 6, z, 62, 0.36);
     const colors = ['#e63946', '#ffd166', '#06d6a0', '#4cc9f0', '#f77f00', '#b5179e'];
     for (let i = 0; i < 28; i++) {
       this.particles.push({
@@ -217,9 +261,21 @@ export class ParticleSystem {
       t.y += t.vy * dt;
       t.vy *= 0.94;
     }
+
+    for (let i = this.spriteFx.length - 1; i >= 0; i--) {
+      const fx = this.spriteFx[i];
+      fx.elapsed += dt;
+      if (fx.elapsed >= fx.duration) {
+        this.spriteFx.splice(i, 1);
+      }
+    }
   }
 
-  public renderParticles(ctx: CanvasRenderingContext2D, camX: number): void {
+  public renderParticles(
+    ctx: CanvasRenderingContext2D,
+    camX: number,
+    fxBank?: Partial<Record<FxKey, HTMLImageElement>>,
+  ): void {
     ctx.save();
     ctx.translate(-Math.round(camX), 0);
 
@@ -230,6 +286,22 @@ export class ParticleSystem {
       const drawX = Math.round(p.x);
       const drawY = Math.round(p.z - p.y);
       ctx.fillRect(drawX, drawY, p.w ?? p.size, p.h ?? p.size);
+    }
+
+    // Crisp multi-frame Nano Banana 3 impact FX strips at contact points!
+    if (fxBank) {
+      ctx.globalAlpha = 1;
+      for (const fx of this.spriteFx) {
+        const img = fxBank[fx.kind];
+        if (!img || img.naturalWidth < 64) continue;
+        const progress = Math.min(0.999, fx.elapsed / fx.duration);
+        const frameIdx = Math.floor(progress * fx.frames);
+        const fw = Math.floor(img.naturalWidth / fx.frames);
+        const fh = img.naturalHeight;
+        const dx = Math.round(fx.x - fx.size / 2);
+        const dy = Math.round(fx.z - fx.y - fx.size / 2);
+        ctx.drawImage(img, frameIdx * fw, 0, fw, fh, dx, dy, fx.size, fx.size);
+      }
     }
 
     ctx.restore();

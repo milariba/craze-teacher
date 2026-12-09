@@ -182,8 +182,15 @@ export class WeaponWheel {
       const icon = sprites.weaponIcons[wid];
 
       ctx.save();
+      ctx.imageSmoothingEnabled = true;
       if (!unlocked) ctx.globalAlpha = 0.28;
-      ctx.drawImage(icon.canvas, ix - icon.anchorX, iy - icon.anchorY);
+      ctx.drawImage(
+        icon.canvas,
+        Math.round(ix - icon.logicalAnchorX),
+        Math.round(iy - icon.logicalAnchorY),
+        icon.logicalWidth,
+        icon.logicalHeight,
+      );
       ctx.restore();
 
       // Slot number badge

@@ -4,7 +4,8 @@ import { GameEngine } from './game/GameEngine';
 const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
 const btnEndless = document.getElementById('btn-endless') as HTMLButtonElement;
 const btnPause = document.getElementById('btn-pause') as HTMLButtonElement;
-const btnAudio = document.getElementById('btn-audio') as HTMLButtonElement;
+const btnMusic = document.getElementById('btn-music') as HTMLButtonElement;
+const btnSfx = document.getElementById('btn-sfx') as HTMLButtonElement;
 const btnTouch = document.getElementById('btn-touch') as HTMLButtonElement;
 const btnHelp = document.getElementById('btn-help') as HTMLButtonElement;
 const touchControls = document.getElementById('touch-controls') as HTMLDivElement;
@@ -15,8 +16,14 @@ const tbtnFinisher = document.getElementById('tbtn-finisher') as HTMLButtonEleme
 const tbtnWeaponName = document.getElementById('tbtn-weapon-name') as HTMLElement;
 const weaponQuickbar = document.getElementById('weapon-quickbar') as HTMLDivElement;
 
-function syncAudioButton(muted: boolean): void {
-  btnAudio.textContent = muted ? '🔇' : '🔊';
+function syncMusicButton(muted: boolean): void {
+  btnMusic.textContent = muted ? '🔇🎵' : '🎵';
+  btnMusic.style.opacity = muted ? '0.6' : '1';
+}
+
+function syncSfxButton(muted: boolean): void {
+  btnSfx.textContent = muted ? '🔇' : '🔊';
+  btnSfx.style.opacity = muted ? '0.6' : '1';
 }
 
 let lastWeaponLabel = '';
@@ -33,7 +40,7 @@ function syncWeaponQuickbar(): void {
   });
 }
 
-const engine = new GameEngine(canvas, syncAudioButton, (ui) => {
+const engine = new GameEngine(canvas, syncMusicButton, (ui) => {
   if (ui.weaponLabel !== lastWeaponLabel || engine.player.unlockedWeapons.size !== lastUnlockedCount) {
     lastWeaponLabel = ui.weaponLabel;
     lastUnlockedCount = engine.player.unlockedWeapons.size;
@@ -77,10 +84,16 @@ btnPause.addEventListener('click', () => {
   btnPause.textContent = engine.mode === 'paused' ? '▶' : '⏸';
 });
 
-btnAudio.addEventListener('click', () => {
+btnMusic.addEventListener('click', () => {
   engine.sound.unlock();
-  engine.sound.setMuted(!engine.sound.muted);
-  syncAudioButton(engine.sound.muted);
+  engine.sound.setMusicMuted(!engine.sound.musicMuted);
+  syncMusicButton(engine.sound.musicMuted);
+});
+
+btnSfx.addEventListener('click', () => {
+  engine.sound.unlock();
+  engine.sound.setSfxMuted(!engine.sound.sfxMuted);
+  syncSfxButton(engine.sound.sfxMuted);
 });
 
 let touchVisible = false;

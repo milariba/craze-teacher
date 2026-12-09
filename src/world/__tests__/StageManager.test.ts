@@ -92,4 +92,20 @@ describe('StageManager', () => {
     expect(gate?.state).toBe('open');
     expect(gate?.openProgress).toBeGreaterThan(0.9);
   });
+
+  it('activates Stage Briefing Card on wave start and supports instant skip', () => {
+    const stage = new StageManager();
+    const player = new Player();
+    const enemies: Enemy[] = [];
+    const cbs = makeCallbacks();
+
+    player.x = WAVES[0].triggerX + 2;
+    stage.update(0.016, player, enemies, cbs);
+    expect(stage.activeBriefing?.id).toBe(1);
+    expect(stage.briefingTimer).toBeGreaterThan(0);
+
+    stage.skipBriefing();
+    expect(stage.activeBriefing).toBeNull();
+    expect(stage.briefingTimer).toBe(0);
+  });
 });

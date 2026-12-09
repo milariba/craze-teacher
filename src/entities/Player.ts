@@ -525,8 +525,28 @@ export class Player {
           : spr.flipped;
 
     const drawX = Math.round(this.x - spr.logicalAnchorX);
-    const drawY = Math.round(this.z - this.y - spr.logicalAnchorY);
-    ctx.drawImage(img, drawX, drawY, spr.logicalWidth, spr.logicalHeight);
+    const walkBob =
+      sprites.externalReady && (pose === 'walk0' || pose === 'walk2')
+        ? -2
+        : sprites.externalReady && pose === 'idle1'
+          ? -1
+          : 0;
+    const drawY = Math.round(this.z - this.y - spr.logicalAnchorY + walkBob);
+    if (sprites.externalReady && pose === 'knockdown') {
+      ctx.save();
+      ctx.translate(Math.round(this.x), Math.round(this.z - this.y - 10));
+      ctx.rotate(-this.facing * 1.35);
+      ctx.drawImage(
+        img,
+        -spr.logicalAnchorX,
+        -spr.logicalAnchorY + 12,
+        spr.logicalWidth,
+        spr.logicalHeight,
+      );
+      ctx.restore();
+    } else {
+      ctx.drawImage(img, drawX, drawY, spr.logicalWidth, spr.logicalHeight);
+    }
 
     // Render equipped weapon prop in hand during swings / idle when giantPointer!
     if (this.weapon !== 'fists' && (this.state === 'weaponSwing' || this.state === 'finisher' || this.weapon === 'giantPointer')) {

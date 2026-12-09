@@ -7,15 +7,208 @@ import {
   Z_MIN,
 } from '../game/constants';
 import { StageProp } from '../game/types';
+import { BackdropKey } from './AssetLoader';
 import { SpriteBank } from './SpriteBank';
 
 /**
- * Renders the 3 golden-hour sunset campus zones in crisp 16-bit pixel art:
- * 1. Sunset Office (0 .. 1280)
- * 2. School Hallway (1280 .. 2580)
- * 3. School Gate Courtyard (2580 .. 3560)
+ * Renders the 3 golden-hour sunset campus zones & 05:30 AM dawn playground.
+ * Uses Nano Banana 3 1440x810 HD pixel backdrops directly at 1080p when loaded,
+ * with automatic fallback to procedural 16-bit pixel art.
  */
 export class BackgroundRenderer {
+  private hdBackdrops: Partial<Record<BackdropKey, HTMLImageElement>> = {};
+
+  public applyExternalBackdrops(bgs: Partial<Record<BackdropKey, HTMLImageElement>>): void {
+    this.hdBackdrops = { ...bgs };
+  }
+
+  public hasHighRes(isEndless: boolean): boolean {
+    if (isEndless) return !!this.hdBackdrops.dawn;
+    return !!(this.hdBackdrops.office || this.hdBackdrops.hallway || this.hdBackdrops.gate);
+  }
+
+  /**
+   * Draws a seamlessly scrolling HD backdrop onto the 480x270 logical space (scaled 4x to 1920x1080).
+   * Alternates normal + mirrored tiles so scrolling across long zones has zero visible seam!
+   */
+  private drawTiledBackdrop(
+    ctx: CanvasRenderingContext2D,
+    img: HTMLImageElement,
+    scrollX: number,
+    alpha = 1,
+  ): void {
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.imageSmoothingEnabled = true;
+    const tileW = LOGICAL_WIDTH;
+    const period = tileW * 2;
+    let offset = -(scrollX % period);
+    if (offset > 0) offset -= period;
+
+    for (let k = 0; k < 3; k++) {
+      const dx = offset + k * tileW;
+      if (dx + tileW < -4 || dx > LOGICAL_WIDTH + 4) continue;
+      const tileIndex = Math.floor((scrollX + dx + period * 100) / tileW);
+      if (tileIndex % 2 === 0) {
+        ctx.drawImage(img, Math.round(dx), 0, tileW + 1, LOGICAL_HEIGHT);
+      } else {
+        ctx.save();
+        ctx.translate(Math.round(dx) + tileW + 1, 0);
+        ctx.scale(-1, 1);
+        ctx.drawImage(img, 0, 0, tileW + 1, LOGICAL_HEIGHT);
+        ctx.restore();
+      }
+    }
+    ctx.restore();
+  }
+
+  /**
+   * Renders Nano Banana 3 HD pixel art story scenes directly onto the 1080p display canvas.
+   */
+  public renderHighRes(
+    ctx: CanvasRenderingContext2D,
+    camX: number,
+    time: number,
+    props: StageProp[],
+    sprites: SpriteBank,
+    victoryMode: boolean,
+  ): void {
+    const centerX = camX + LOGICAL_WIDTH * 0.5;
+    const blendSpan = 160;
+    const officeImg = this.hdBackdrops.office;
+    const hallwayImg = this.hdBackdrops.hallway;
+    const gateImg = this.hdBackdrops.gate;
+
+    // Determine primary & transitioning zone backdrop with silky crossfade
+    if (centerX < OFFICE_END_X + blendSpan) {
+      if (officeImg) {
+        this.drawTiledBackdrop(ctx, officeImg, camX * 0.62, 1);
+      }
+      if (hallwayImg && centerX > OFFICE_END_X - blendSpan) {
+        const t = Math.max(0, Math.min(1, (centerX - (OFFICE_END_X - blendSpan)) / (blendSpan * 2)));
+        this.drawTiledBackdrop(ctx, hallwayImg, (camX - OFFICE_END_X) * 0.65, t);
+      }
+    } else if (centerX < HALLWAY_END_X + blendSpan) {
+      if (hallwayImg) {
+        this.drawTiledBackdrop(ctx, hallwayImg, (camX - OFFICE_END_X) * 0.65, 1);
+      }
+      if (gateImg && centerX > HALLWAY_END_X - blendSpan) {
+        const t = Math.max(0, Math.min(1, (centerX - (HALLWAY_END_X - blendSpan)) / (blendSpan * 2)));
+        this.drawTiledBackdrop(ctx, gateImg, (camX - HALLWAY_END_X) * 0.55, t);
+      }
+    } else if (gateImg) {
+      this.drawTiledBackdrop(ctx, gateImg, (camX - HALLWAY_END_X) * 0.55, 1);
+    }
+
+    // Subtle golden-hour diagonal atmospheric sunbeams & floating chalk motes
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 3; i++) {
+      const bx = ((i * 190 - camX * 0.25 + 6000) % (LOGICAL_WIDTH + 140)) - 70;
+      const grad = ctx.createLinearGradient(bx, 0, bx + 90, LOGICAL_HEIGHT);
+      grad.addColorStop(0, 'rgba(255, 206, 118, 0.11)');
+      grad.addColorStop(0.7, 'rgba(255, 166, 77, 0.04)');
+      grad.addColorStop(1, 'rgba(255, 166, 77, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(bx, 0);
+      ctx.lineTo(bx + 54, 0);
+      ctx.lineTo(bx + 128, LOGICAL_HEIGHT);
+      ctx.lineTo(bx + 62, LOGICAL_HEIGHT);
+      ctx.closePath();
+      ctx.fill();
+    }
+    // Floating golden dust motes
+    ctx.fillStyle = 'rgba(255, 236, 179, 0.45)';
+    for (let i = 0; i < 14; i++) {
+      const mx = ((i * 47 + time * (8 + (i % 4) * 3) - camX * 0.35 + 8000) % LOGICAL_WIDTH);
+      const my = 32 + ((i * 29 + Math.sin(time * 1.4 + i) * 10) % (LOGICAL_HEIGHT - 60));
+      ctx.fillRect(mx, my, 1.5, 1.5);
+    }
+    ctx.restore();
+
+    // Subtle ground-lane contrast tint so 2.5D characters pop sharply against the floor
+    const floorGrad = ctx.createLinearGradient(0, Z_MIN - 10, 0, LOGICAL_HEIGHT);
+    floorGrad.addColorStop(0, 'rgba(20, 12, 26, 0.16)');
+    floorGrad.addColorStop(1, 'rgba(18, 10, 24, 0.28)');
+    ctx.fillStyle = floorGrad;
+    ctx.fillRect(0, Z_MIN - 10, LOGICAL_WIDTH, LOGICAL_HEIGHT - (Z_MIN - 10));
+
+    // Interactive world landmarks (glass door shatter visual, school gate victory glow, guard)
+    ctx.save();
+    ctx.translate(-Math.round(camX), 0);
+
+    // Glass door shatter indicator at HALLWAY_END_X
+    const doorProp = props.find((p) => p.kind === 'glassDoor');
+    if (doorProp && doorProp.state === 'broken') {
+      const dx = HALLWAY_END_X - 18;
+      if (dx > camX - 60 && dx < camX + LOGICAL_WIDTH + 60) {
+        ctx.fillStyle = 'rgba(202, 240, 248, 0.85)';
+        for (let i = 0; i < 12; i++) {
+          ctx.fillRect(dx - 8 + (i * 5) % 36, Z_MIN - 6 + (i % 4) * 5, 3, 2);
+        }
+      }
+    }
+
+    // Security guard saluting near school gate on victory
+    const guardX = 3220;
+    if (guardX > camX - 60 && guardX < camX + LOGICAL_WIDTH + 60) {
+      const guardSpr = victoryMode ? sprites.guardSalute : sprites.guardIdle;
+      ctx.drawImage(
+        guardSpr.canvas,
+        guardX - guardSpr.logicalAnchorX,
+        Z_MIN - guardSpr.logicalAnchorY + 6,
+        guardSpr.logicalWidth,
+        guardSpr.logicalHeight,
+      );
+    }
+
+    // Golden freedom beam at school gate exit when victory opens the gate!
+    if (victoryMode) {
+      const gx = 3270;
+      const vgrad = ctx.createLinearGradient(gx, 0, gx + 140, 0);
+      vgrad.addColorStop(0, 'rgba(255, 224, 102, 0.35)');
+      vgrad.addColorStop(1, 'rgba(255, 224, 102, 0)');
+      ctx.fillStyle = vgrad;
+      ctx.fillRect(gx, 0, 140, LOGICAL_HEIGHT);
+    }
+    ctx.restore();
+  }
+
+  /**
+   * Renders Nano Banana 3 HD 05:30 AM Pre-Dawn Playground backdrop directly at 1080p.
+   */
+  public renderDawnPlaygroundHighRes(ctx: CanvasRenderingContext2D, time: number): void {
+    const img = this.hdBackdrops.dawn;
+    if (!img) return;
+    ctx.save();
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(img, 0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+
+    // Subtle pulsing floodlight glow beams synced to radio calisthenics beat!
+    const pulse = 0.06 + 0.04 * Math.sin(time * 4.5);
+    ctx.globalCompositeOperation = 'lighter';
+    const g1 = ctx.createRadialGradient(60, 48, 8, 120, 140, 160);
+    g1.addColorStop(0, `rgba(255, 236, 170, ${pulse * 1.4})`);
+    g1.addColorStop(1, 'rgba(255, 236, 170, 0)');
+    ctx.fillStyle = g1;
+    ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+
+    const g2 = ctx.createRadialGradient(315, 92, 6, 340, 160, 130);
+    g2.addColorStop(0, `rgba(255, 230, 160, ${pulse})`);
+    g2.addColorStop(1, 'rgba(255, 230, 160, 0)');
+    ctx.fillStyle = g2;
+    ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+
+    // Gentle cool pre-dawn mist drifting over the track
+    ctx.globalCompositeOperation = 'source-over';
+    const mistGrad = ctx.createLinearGradient(0, Z_MIN - 14, 0, LOGICAL_HEIGHT);
+    mistGrad.addColorStop(0, 'rgba(130, 175, 255, 0.08)');
+    mistGrad.addColorStop(1, 'rgba(14, 16, 36, 0.24)');
+    ctx.fillStyle = mistGrad;
+    ctx.fillRect(0, Z_MIN - 14, LOGICAL_WIDTH, LOGICAL_HEIGHT - (Z_MIN - 14));
+    ctx.restore();
+  }
   public render(
     ctx: CanvasRenderingContext2D,
     camX: number,
@@ -381,6 +574,7 @@ export class BackgroundRenderer {
    * Renders crisp HD world signage text on the scaled display canvas.
    */
   public renderSigns(ctx: CanvasRenderingContext2D, camX: number): void {
+    if (this.hasHighRes(false)) return;
     const startX = Math.floor(camX);
     const endX = startX + LOGICAL_WIDTH;
 
@@ -526,6 +720,19 @@ export class BackgroundRenderer {
   }
 
   public renderDawnSigns(ctx: CanvasRenderingContext2D, time: number): void {
+    if (this.hdBackdrops.dawn) {
+      // Subtle animated broadcast beat notes near the floodlights
+      const beats = ['♪ 一二三四！', '♪ 二二三四！', '♪ 换个方向！', '♪ 再来一次！'];
+      const beatTxt = beats[Math.floor(time * 1.4) % beats.length];
+      ctx.save();
+      ctx.textAlign = 'center';
+      ctx.fillStyle = 'rgba(168, 240, 255, 0.85)';
+      ctx.font = 'bold 7.5px "PingFang SC", "Microsoft YaHei", sans-serif';
+      ctx.fillText(beatTxt, 86, 56);
+      ctx.fillText(beatTxt, 336, 98);
+      ctx.restore();
+      return;
+    }
     const px = LOGICAL_WIDTH / 2;
     ctx.save();
     ctx.textAlign = 'center';

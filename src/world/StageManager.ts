@@ -39,6 +39,11 @@ export class StageManager {
   public toastText: string | null = null;
   public toastTimer = 0;
 
+  // Cyber Steel-inspired Stage Briefing Card state (non-blocking & skippable)
+  public activeBriefing: WaveDef | null = null;
+  public briefingTimer = 0;
+  public readonly briefingDuration = 2.2;
+
   public props: StageProp[] = [];
   public destructibles: DestructibleProp[] = [];
   public victoryActive = false;
@@ -65,6 +70,8 @@ export class StageManager {
     this.wantedClearedTimer = 0;
     this.toastText = null;
     this.toastTimer = 0;
+    this.activeBriefing = null;
+    this.briefingTimer = 0;
     this.pendingSpawns = [];
     this.victoryActive = false;
     this.victoryElapsed = 0;
@@ -148,6 +155,12 @@ export class StageManager {
     if (this.toastTimer > 0) {
       this.toastTimer -= dt;
       if (this.toastTimer <= 0) this.toastText = null;
+    }
+    if (this.briefingTimer > 0) {
+      this.briefingTimer = Math.max(0, this.briefingTimer - dt);
+      if (this.briefingTimer <= 0) {
+        this.activeBriefing = null;
+      }
     }
     if (this.wantedClearedTimer > 0) {
       this.wantedClearedTimer = Math.max(0, this.wantedClearedTimer - dt);
@@ -241,6 +254,11 @@ export class StageManager {
     this.camX += (targetCamX - this.camX) * Math.min(1, dt * 7);
   }
 
+  public skipBriefing(): void {
+    this.briefingTimer = 0;
+    this.activeBriefing = null;
+  }
+
   private startWave(
     wave: WaveDef,
     player: Player,
@@ -251,6 +269,8 @@ export class StageManager {
     this.showGoArrow = false;
     this.arenaMinX = wave.lockMinX;
     this.arenaMaxX = wave.lockMaxX;
+    this.activeBriefing = wave;
+    this.briefingTimer = this.briefingDuration;
 
     if (wave.unlocksWeaponOnStart) {
       const wid = wave.unlocksWeaponOnStart;

@@ -5,6 +5,7 @@ import { CombatSystem } from '../combat/CombatSystem';
 import { ParticleSystem } from '../effects/ParticleSystem';
 import { Enemy } from '../entities/Enemy';
 import { Player } from '../entities/Player';
+import { loadAllGameAssets } from '../graphics/AssetLoader';
 import { BackgroundRenderer } from '../graphics/BackgroundRenderer';
 import { PortraitBank } from '../graphics/PortraitBank';
 import { SpriteBank } from '../graphics/SpriteBank';
@@ -37,6 +38,8 @@ export class GameEngine {
   public mode: GameMode = 'title';
   public playStyle: PlayStyle = 'story';
   public titleSelection: PlayStyle = 'story';
+  public assetsLoaded = false;
+  public assetLoadRatio = 0;
   private titleNavCooldown = 0;
   private time = 0;
   private hitstopTimer = 0;
@@ -82,18 +85,36 @@ export class GameEngine {
     this.endless = new EndlessManager();
     this.sound = new SoundEngine();
     this.input = new InputManager(() => {
-      this.sound.setMuted(!this.sound.muted);
-      onMuteSync?.(this.sound.muted);
+      this.sound.setMusicMuted(!this.sound.musicMuted);
+      onMuteSync?.(this.sound.musicMuted);
+    });
+
+    // Load Nano Banana 3 HD pixel art sheets, backdrops, portraits & FX asynchronously
+    loadAllGameAssets((prog) => {
+      this.assetLoadRatio = prog.ratio;
+    }).then((assets) => {
+      this.sprites.applyExternalAssets(assets);
+      this.portraits.applyExternalPortraits(assets.portraits);
+      this.bg.applyExternalBackdrops(assets.backgrounds);
+      this.hud.applyExternalUiAssets(assets.titleKeyart, assets.titleLogo);
+      this.assetsLoaded = true;
+      this.assetLoadRatio = 1;
     });
 
     // Clicking/tapping canvas starts/switches mode or selects Weapon Wheel slices!
     this.canvas.addEventListener('pointerdown', (e) => {
       this.sound.unlock();
+      if (!this.assetsLoaded) return;
       const rect = this.canvas.getBoundingClientRect();
       const normY = (e.clientY - rect.top) / Math.max(1, rect.height);
       const normX = (e.clientX - rect.left) / Math.max(1, rect.width);
       const logicalX = normX * LOGICAL_WIDTH;
       const logicalY = normY * LOGICAL_HEIGHT;
+
+      if (this.mode === 'playing' && this.stage.briefingTimer > 0) {
+        this.stage.skipBriefing();
+        return;
+      }
 
       if (this.mode === 'playing' && this.wheel.isOpen) {
         this.wheel.handlePointerTap(logicalX, logicalY, this.player, () => {
@@ -211,6 +232,10 @@ export class GameEngine {
     this.time += realDt;
     const inp = this.input.poll();
 
+    if (!this.assetsLoaded) {
+      return;
+    }
+
     if (this.mode === 'title') {
       if (this.titleNavCooldown > 0) this.titleNavCooldown = Math.max(0, this.titleNavCooldown - realDt);
       if (inp.weaponDigit === 1) {
@@ -274,6 +299,25 @@ export class GameEngine {
     }
 
     // --- PLAYING STATE ---
+    // Allow instant skip of Cyber Steel-style Stage Briefing Card on attack/confirm
+    if (
+      this.playStyle === 'story' &&
+      this.stage.briefingTimer > 0 &&
+      (inp.confirmPressed || inp.punchPressed || inp.kickPressed)
+    ) {
+      this.stage.skipBriefing();
+    }
+
+    // During Cyber Steel-style Stage Briefing Card: brief dramatic pause (skippable anytime!)
+    if (this.playStyle === 'story' && this.stage.briefingTimer > 0) {
+      this.stage.briefingTimer = Math.max(0, this.stage.briefingTimer - realDt);
+      if (this.stage.briefingTimer <= 0) {
+        this.stage.activeBriefing = null;
+      }
+      this.particles.update(realDt * 0.25);
+      return;
+    }
+
     // Weapon wheel bullet time!
     this.wheel.update(
       realDt,
@@ -517,8 +561,16 @@ export class GameEngine {
     wctx.setTransform(1, 0, 0, 1, 0, 0);
     wctx.clearRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
 
+    if (!this.assetsLoaded) {
+      dctx.save();
+      dctx.scale(S, S);
+      dctx.imageSmoothingEnabled = false;
+      this.hud.renderLoading(dctx, this.assetLoadRatio, this.time);
+      dctx.restore();
+      return;
+    }
+
     if (this.mode === 'title') {
-      // Draw crisp pixel backdrop + sprites onto 480x270, blit 3x, then crisp HD typography!
       dctx.save();
       dctx.scale(S, S);
       dctx.imageSmoothingEnabled = false;
@@ -538,35 +590,49 @@ export class GameEngine {
       shakeY = Math.round((Math.random() - 0.5) * 2 * this.shakeIntensity);
     }
 
-    // === PASS 1: 480x270 16-bit Pixel Background ===
-    wctx.save();
-    wctx.translate(shakeX, shakeY);
-
-    if (isEndless) {
-      this.bg.renderDawnPlayground(wctx, this.time, this.sprites);
-    } else {
-      this.bg.render(
-        wctx,
-        camX,
-        this.time,
-        this.stage.props,
-        this.sprites,
-        this.stage.victoryActive,
-      );
+    // === PASS 1: Background (Direct 1080p HD Nano Banana 3 art when loaded, else 480x270 fallback) ===
+    const useHdBg = this.bg.hasHighRes(isEndless);
+    if (!useHdBg) {
+      wctx.save();
+      wctx.translate(shakeX, shakeY);
+      if (isEndless) {
+        this.bg.renderDawnPlayground(wctx, this.time, this.sprites);
+      } else {
+        this.bg.render(
+          wctx,
+          camX,
+          this.time,
+          this.stage.props,
+          this.sprites,
+          this.stage.victoryActive,
+        );
+      }
+      wctx.restore();
+      dctx.imageSmoothingEnabled = false;
+      dctx.drawImage(this.worldCanvas, 0, 0, this.canvas.width, this.canvas.height);
     }
-    wctx.restore();
 
-    // Blit crisp 480x270 background onto 1920x1080 display canvas at exact 4x integer scale!
-    dctx.imageSmoothingEnabled = false;
-    dctx.drawImage(this.worldCanvas, 0, 0, this.canvas.width, this.canvas.height);
-
-    // === PASS 2: 32-bit Hi-Bit Entities (exact 2x physical pixels) + Crisp 1080p Text & HUD ===
+    // === PASS 2: HD Backdrops + Transparent Multi-Frame Sprites + Crisp 1080p Text & HUD ===
     dctx.save();
     dctx.scale(S, S);
     dctx.imageSmoothingEnabled = false;
 
     dctx.save();
     dctx.translate(shakeX, shakeY);
+    if (useHdBg) {
+      if (isEndless) {
+        this.bg.renderDawnPlaygroundHighRes(dctx, this.time);
+      } else {
+        this.bg.renderHighRes(
+          dctx,
+          camX,
+          this.time,
+          this.stage.props,
+          this.sprites,
+          this.stage.victoryActive,
+        );
+      }
+    }
     if (isEndless) {
       this.bg.renderDawnSigns(dctx, this.time);
     } else {
@@ -663,9 +729,9 @@ export class GameEngine {
       item.draw();
     }
 
-    // World particles drawn cleanly above characters
+    // World particles + Nano Banana 3 multi-frame hit FX drawn cleanly above characters
     dctx.restore();
-    this.particles.renderParticles(dctx, camX);
+    this.particles.renderParticles(dctx, camX, this.sprites.fx);
 
     // Overhead nameplates, speech bubbles, pickup labels & projectiles
     dctx.save();

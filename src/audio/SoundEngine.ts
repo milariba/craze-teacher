@@ -1,14 +1,37 @@
 import { EnemyKind, WeaponId } from '../game/types';
 
+export type BgmTrack = 'none' | 'stage' | 'boss' | 'victory' | 'endless';
+
+const LYRIA_TRACK_URLS: Record<Exclude<BgmTrack, 'none'>, string> = {
+  stage: './assets/audio/bgm-stage.mp3',
+  boss: './assets/audio/bgm-boss.mp3',
+  endless: './assets/audio/bgm-endless.mp3',
+  victory: './assets/audio/bgm-victory.mp3',
+};
+
 /**
- * Zero-dependency 16-bit Arcade Chiptune & SFX Web Audio synthesizer.
+ * Hybrid Studio Music (Lyria 3.5 MP3) + Zero-Latency 16-bit Arcade Web Audio SFX Engine.
+ * Automatically falls back to synthesized 16-bit BGM if MP3 assets fail to load.
  */
 export class SoundEngine {
   private ctx: AudioContext | null = null;
-  public muted = false;
+  public musicMuted = false;
+  public sfxMuted = false;
   private bgmTimer: number | null = null;
   private bgmStep = 0;
-  private currentTrack: 'none' | 'stage' | 'boss' | 'victory' | 'endless' = 'none';
+  private currentTrack: BgmTrack = 'none';
+  private audioPool: Partial<Record<Exclude<BgmTrack, 'none'>, HTMLAudioElement>> = {};
+  private activeAudio: HTMLAudioElement | null = null;
+  private fadeTimer: number | null = null;
+  private readonly targetBgmVolume = 0.44;
+
+  public get muted(): boolean {
+    return this.musicMuted && this.sfxMuted;
+  }
+
+  public set muted(val: boolean) {
+    this.setMuted(val);
+  }
 
   public unlock(): void {
     if (!this.ctx) {
@@ -21,12 +44,21 @@ export class SoundEngine {
     if (this.ctx && this.ctx.state === 'suspended') {
       this.ctx.resume().catch(() => {});
     }
+    // Resume pending HTML5 BGM if user interacted for the first time
+    if (!this.musicMuted && this.currentTrack !== 'none' && this.activeAudio && this.activeAudio.paused) {
+      this.activeAudio.play().catch(() => {});
+    }
   }
 
   public setMuted(mute: boolean): void {
-    this.muted = mute;
+    this.setMusicMuted(mute);
+    this.setSfxMuted(mute);
+  }
+
+  public setMusicMuted(mute: boolean): void {
+    this.musicMuted = mute;
     if (mute) {
-      this.stopBgmLoop();
+      this.stopAllBgm();
     } else if (this.currentTrack !== 'none') {
       const t = this.currentTrack;
       this.currentTrack = 'none';
@@ -34,24 +66,89 @@ export class SoundEngine {
     }
   }
 
-  public playBgm(track: 'none' | 'stage' | 'boss' | 'victory' | 'endless'): void {
-    if (this.currentTrack === track && this.bgmTimer !== null) return;
-    this.stopBgmLoop();
-    this.currentTrack = track;
-    if (track === 'none' || this.muted) return;
+  public setSfxMuted(mute: boolean): void {
+    this.sfxMuted = mute;
+  }
 
+  private getOrCreateAudio(track: Exclude<BgmTrack, 'none'>): HTMLAudioElement | null {
+    if (typeof Audio === 'undefined') return null;
+    if (!this.audioPool[track]) {
+      const el = new Audio(LYRIA_TRACK_URLS[track]);
+      el.loop = true;
+      el.preload = 'auto';
+      el.volume = 0;
+      this.audioPool[track] = el;
+    }
+    return this.audioPool[track] ?? null;
+  }
+
+  public playBgm(track: BgmTrack): void {
+    if (this.currentTrack === track && (this.activeAudio || this.bgmTimer !== null)) return;
+    this.stopAllBgm();
+    this.currentTrack = track;
+    if (track === 'none' || this.musicMuted) return;
+
+    const audio = this.getOrCreateAudio(track);
+    if (audio) {
+      audio.currentTime = 0;
+      audio.volume = 0.02;
+      this.activeAudio = audio;
+      const playPromise = audio.play();
+      if (playPromise && typeof playPromise.then === 'function') {
+        playPromise
+          .then(() => {
+            if (this.activeAudio !== audio || this.musicMuted) return;
+            this.fadeInAudio(audio);
+          })
+          .catch(() => {
+            // If blocked before gesture, keep activeAudio ready to resume on unlock()
+            // Only fall back to synth if audio element errored out
+            if (audio.error) {
+              this.activeAudio = null;
+              this.startSynthBgm(track);
+            }
+          });
+      } else {
+        this.fadeInAudio(audio);
+      }
+      return;
+    }
+
+    this.startSynthBgm(track);
+  }
+
+  private fadeInAudio(audio: HTMLAudioElement): void {
+    if (this.fadeTimer !== null) {
+      clearInterval(this.fadeTimer);
+      this.fadeTimer = null;
+    }
+    let vol = 0.04;
+    this.fadeTimer = window.setInterval(() => {
+      if (this.activeAudio !== audio || this.musicMuted) {
+        if (this.fadeTimer !== null) clearInterval(this.fadeTimer);
+        this.fadeTimer = null;
+        return;
+      }
+      vol = Math.min(this.targetBgmVolume, vol + 0.05);
+      audio.volume = vol;
+      if (vol >= this.targetBgmVolume) {
+        if (this.fadeTimer !== null) clearInterval(this.fadeTimer);
+        this.fadeTimer = null;
+      }
+    }, 35);
+  }
+
+  private startSynthBgm(track: Exclude<BgmTrack, 'none'>): void {
     this.bgmStep = 0;
     const tempoMs =
       track === 'boss' ? 128 : track === 'endless' ? 132 : track === 'victory' ? 145 : 148;
 
-    // Funky GTA-meets-Double-Dragon 16-bit synth bass & lead patterns (Hz)
     const stageBass = [110, 0, 110, 130.8, 146.8, 0, 130.8, 98, 110, 0, 110, 164.8, 146.8, 130.8, 110, 98];
     const stageLead = [440, 0, 523.25, 0, 587.33, 523.25, 440, 0, 392, 440, 523.25, 0, 659.25, 587.33, 523.25, 0];
 
     const bossBass = [98, 98, 116.5, 98, 130.8, 98, 146.8, 130.8, 98, 98, 116.5, 130.8, 146.8, 130.8, 116.5, 98];
     const bossLead = [392, 0, 466.16, 392, 523.25, 0, 587.33, 523.25, 659.25, 587.33, 523.25, 466.16, 523.25, 0, 392, 0];
 
-    // Upbeat 05:30 Morning Radio Calisthenics march-funk rhythm! ("1-2-3-4, 2-2-3-4!")
     const endlessBass = [130.8, 0, 196, 0, 146.8, 0, 196, 0, 164.8, 0, 196, 0, 174.6, 164.8, 146.8, 196];
     const endlessLead = [523.25, 523.25, 659.25, 783.99, 659.25, 0, 587.33, 659.25, 783.99, 783.99, 880, 783.99, 659.25, 587.33, 523.25, 0];
 
@@ -59,7 +156,7 @@ export class SoundEngine {
     const victoryBass = [130.8, 0, 164.8, 0, 196, 0, 164.8, 0, 146.8, 0, 185, 0, 196, 0, 130.8, 0];
 
     this.bgmTimer = window.setInterval(() => {
-      if (this.muted || !this.ctx || this.ctx.state !== 'running') return;
+      if (this.musicMuted || !this.ctx || this.ctx.state !== 'running') return;
       const step = this.bgmStep % 16;
       this.bgmStep++;
 
@@ -80,22 +177,26 @@ export class SoundEngine {
               ? victoryLead
               : stageLead;
 
-      if (bass[step] > 0) {
-        this.tone(bass[step], 0.11, 'triangle', 0.085);
-      }
-      if (lead[step] > 0) {
-        this.tone(lead[step], 0.09, 'square', 0.032);
-      }
-      // Crisp 16-bit snare/kick pulse
+      if (bass[step] > 0) this.rawTone(bass[step], 0.11, 'triangle', 0.085);
+      if (lead[step] > 0) this.rawTone(lead[step], 0.09, 'square', 0.032);
       if (step % 4 === 0) {
-        this.pitchSweep(140, 42, 0.07, 'sine', 0.09);
+        this.rawPitchSweep(140, 42, 0.07, 'sine', 0.09);
       } else if (step % 4 === 2) {
-        this.noiseBurst(0.04, 0.035);
+        this.rawNoiseBurst(0.04, 0.035);
       }
     }, tempoMs);
   }
 
-  private stopBgmLoop(): void {
+  private stopAllBgm(): void {
+    if (this.fadeTimer !== null) {
+      clearInterval(this.fadeTimer);
+      this.fadeTimer = null;
+    }
+    if (this.activeAudio) {
+      this.activeAudio.pause();
+      this.activeAudio.currentTime = 0;
+      this.activeAudio = null;
+    }
     if (this.bgmTimer !== null) {
       clearInterval(this.bgmTimer);
       this.bgmTimer = null;
@@ -210,7 +311,12 @@ export class SoundEngine {
   }
 
   private tone(freq: number, dur: number, type: OscillatorType, vol: number): void {
-    if (this.muted || !this.ctx || this.ctx.state !== 'running') return;
+    if (this.sfxMuted) return;
+    this.rawTone(freq, dur, type, vol);
+  }
+
+  private rawTone(freq: number, dur: number, type: OscillatorType, vol: number): void {
+    if (!this.ctx || this.ctx.state !== 'running') return;
     const now = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
@@ -231,7 +337,18 @@ export class SoundEngine {
     type: OscillatorType,
     vol: number,
   ): void {
-    if (this.muted || !this.ctx || this.ctx.state !== 'running') return;
+    if (this.sfxMuted) return;
+    this.rawPitchSweep(f0, f1, dur, type, vol);
+  }
+
+  private rawPitchSweep(
+    f0: number,
+    f1: number,
+    dur: number,
+    type: OscillatorType,
+    vol: number,
+  ): void {
+    if (!this.ctx || this.ctx.state !== 'running') return;
     const now = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
@@ -247,7 +364,12 @@ export class SoundEngine {
   }
 
   private noiseBurst(dur: number, vol: number): void {
-    if (this.muted || !this.ctx || this.ctx.state !== 'running') return;
+    if (this.sfxMuted) return;
+    this.rawNoiseBurst(dur, vol);
+  }
+
+  private rawNoiseBurst(dur: number, vol: number): void {
+    if (!this.ctx || this.ctx.state !== 'running') return;
     const sampleCount = Math.max(1, Math.floor(this.ctx.sampleRate * dur));
     const buf = this.ctx.createBuffer(1, sampleCount, this.ctx.sampleRate);
     const data = buf.getChannelData(0);

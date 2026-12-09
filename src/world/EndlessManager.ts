@@ -71,7 +71,7 @@ export class EndlessManager {
     // Unlock all 5 iconic weapons right away in Endless Mode!
     player.reset();
     player.x = LOGICAL_WIDTH / 2;
-    player.z = 205;
+    player.z = 222;
     player.unlockWeapon('snackBox');
     player.unlockWeapon('examPapers');
     player.unlockWeapon('ductTape');
@@ -93,7 +93,7 @@ export class EndlessManager {
         id: `e_cool_${this.waveNumber}`,
         kind: 'waterCooler',
         x: 74,
-        z: 170,
+        z: 200,
         hp: 2,
         maxHp: 2,
         drop: 'thermos',
@@ -207,7 +207,7 @@ export class EndlessManager {
       this.pending.push({
         kind: boss2,
         x: 24,
-        z: 186,
+        z: 208,
         timer: 1.4,
         hpScale,
       });

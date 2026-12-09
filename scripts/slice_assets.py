@@ -73,28 +73,54 @@ def save_trimmed_png(src_path: Path, dst_path: Path, max_w: int, max_h: int) -> 
     return True
 
 
+def _find_nonempty_spans(occ: list[int], expected: int, total_len: int, threshold: int = 2) -> list[Tuple[int, int]]:
+    """Find contiguous non-empty spans along an axis; falls back to uniform grid if count differs."""
+    spans: list[Tuple[int, int]] = []
+    in_s = False
+    start = 0
+    for i, v in enumerate(occ):
+        if v > threshold and not in_s:
+            start = i
+            in_s = True
+        elif v <= threshold and in_s:
+            if i - start >= 20:
+                spans.append((start, i - 1))
+            in_s = False
+    if in_s and total_len - start >= 20:
+        spans.append((start, total_len - 1))
+    if len(spans) == expected:
+        return spans
+    step = total_len / expected
+    return [(int(round(i * step)), int(round((i + 1) * step))) for i in range(expected)]
+
+
 def extract_grid_cells(
     sheet: Image.Image,
     rows: int,
     cols: int,
-    inset_ratio: float = 0.02,
+    inset_ratio: float = 0.01,
 ) -> list[list[Image.Image]]:
-    """Slice sheet into rows x cols sub-images, slightly inset to avoid adjacent border bleed."""
+    """Slice sheet using detected empty transparent row/column gaps so tall objects are never clipped."""
     sheet = clean_alpha(sheet)
     W, H = sheet.size
-    cw = W / cols
-    ch = H / rows
-    pad_x = int(cw * inset_ratio)
-    pad_y = int(ch * inset_ratio)
+    alpha = sheet.getchannel("A")
+    row_occ = [sum(1 for x in range(0, W, 4) if alpha.getpixel((x, y)) >= 32) for y in range(H)]
+    col_occ = [sum(1 for y in range(0, H, 4) if alpha.getpixel((x, y)) >= 32) for x in range(W)]
+    row_spans = _find_nonempty_spans(row_occ, rows, H)
+    col_spans = _find_nonempty_spans(col_occ, cols, W)
+
     grid: list[list[Image.Image]] = []
     for r in range(rows):
+        y0, y1 = row_spans[r]
+        ry_pad = max(0, int((y1 - y0) * inset_ratio))
         row_cells = []
         for c in range(cols):
-            x0 = max(0, int(round(c * cw)) + pad_x)
-            y0 = max(0, int(round(r * ch)) + pad_y)
-            x1 = min(W, int(round((c + 1) * cw)) - pad_x)
-            y1 = min(H, int(round((r + 1) * ch)) - pad_y)
-            cell = sheet.crop((x0, y0, x1, y1))
+            x0, x1 = col_spans[c]
+            cx_pad = max(0, int((x1 - x0) * inset_ratio))
+            cell = sheet.crop((max(0, x0 - 2), max(0, y0 - 2), min(W, x1 + 3), min(H, y1 + 3)))
+            if cx_pad > 0 and ry_pad > 0 and cell.width > cx_pad * 4 and cell.height > ry_pad * 4:
+                # Only alpha-crop cleanly without cutting into object
+                pass
             box = alpha_bbox(cell, threshold=36)
             if box:
                 cell = cell.crop(box)

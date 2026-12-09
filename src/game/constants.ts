@@ -8,8 +8,8 @@ export const OFFICE_END_X = 1280;
 export const HALLWAY_END_X = 2580;
 
 // Classic Double Dragon walkable 2.5D floor lane
-export const Z_MIN = 158;
-export const Z_MAX = 246;
+export const Z_MIN = 200;
+export const Z_MAX = 256;
 export const Z_HIT_TOLERANCE = 20;
 
 export const GRAVITY = 820;
@@ -269,8 +269,8 @@ export const WAVES: WaveDef[] = [
     lockMaxX: 520,
     bossKind: 'boss_snack_mom',
     spawns: [
-      { kind: 'minion_phone', offsetX: 390, z: 185 },
-      { kind: 'boss_snack_mom', offsetX: 455, z: 210, delay: 0.4 },
+      { kind: 'minion_phone', offsetX: 390, z: 204 },
+      { kind: 'boss_snack_mom', offsetX: 455, z: 224, delay: 0.4 },
     ],
   },
   {
@@ -284,8 +284,8 @@ export const WAVES: WaveDef[] = [
     lockMaxX: 930,
     bossKind: 'boss_blame_dad',
     spawns: [
-      { kind: 'minion_phone', offsetX: 40, z: 225 },
-      { kind: 'boss_blame_dad', offsetX: 445, z: 196, delay: 0.3 },
+      { kind: 'minion_phone', offsetX: 40, z: 236 },
+      { kind: 'boss_blame_dad', offsetX: 445, z: 212, delay: 0.3 },
     ],
   },
   {
@@ -299,8 +299,8 @@ export const WAVES: WaveDef[] = [
     lockMaxX: 1280,
     bossKind: 'boss_group_mom',
     spawns: [
-      { kind: 'minion_chat', offsetX: 410, z: 175 },
-      { kind: 'boss_group_mom', offsetX: 460, z: 215, delay: 0.35 },
+      { kind: 'minion_chat', offsetX: 410, z: 202 },
+      { kind: 'boss_group_mom', offsetX: 460, z: 228, delay: 0.35 },
     ],
   },
   {
@@ -314,8 +314,8 @@ export const WAVES: WaveDef[] = [
     lockMaxX: 1810,
     bossKind: 'boss_complaint_dad',
     spawns: [
-      { kind: 'minion_paper', offsetX: 420, z: 220 },
-      { kind: 'boss_complaint_dad', offsetX: 465, z: 192, delay: 0.35 },
+      { kind: 'minion_paper', offsetX: 420, z: 232 },
+      { kind: 'boss_complaint_dad', offsetX: 465, z: 208, delay: 0.35 },
     ],
   },
   {
@@ -329,9 +329,9 @@ export const WAVES: WaveDef[] = [
     lockMaxX: 2210,
     bossKind: 'boss_form_director',
     spawns: [
-      { kind: 'minion_paper', offsetX: 35, z: 218 },
-      { kind: 'minion_phone', offsetX: 415, z: 176, delay: 0.5 },
-      { kind: 'boss_form_director', offsetX: 460, z: 205, delay: 0.25 },
+      { kind: 'minion_paper', offsetX: 35, z: 232 },
+      { kind: 'minion_phone', offsetX: 415, z: 202, delay: 0.5 },
+      { kind: 'boss_form_director', offsetX: 460, z: 218, delay: 0.25 },
     ],
   },
   {
@@ -345,8 +345,8 @@ export const WAVES: WaveDef[] = [
     lockMaxX: 2580,
     bossKind: 'boss_dean',
     spawns: [
-      { kind: 'minion_paper', offsetX: 40, z: 182 },
-      { kind: 'boss_dean', offsetX: 455, z: 206, delay: 0.3 },
+      { kind: 'minion_paper', offsetX: 40, z: 204 },
+      { kind: 'boss_dean', offsetX: 455, z: 224, delay: 0.3 },
     ],
   },
   {
@@ -361,9 +361,9 @@ export const WAVES: WaveDef[] = [
     bossKind: 'boss_principal',
     unlocksWeaponOnStart: 'giantPointer',
     spawns: [
-      { kind: 'minion_chat', offsetX: 45, z: 185 },
-      { kind: 'minion_paper', offsetX: 410, z: 228, delay: 0.4 },
-      { kind: 'boss_principal', offsetX: 455, z: 204, delay: 0.6 },
+      { kind: 'minion_chat', offsetX: 45, z: 206 },
+      { kind: 'minion_paper', offsetX: 410, z: 238, delay: 0.4 },
+      { kind: 'boss_principal', offsetX: 455, z: 222, delay: 0.6 },
     ],
   },
 ];

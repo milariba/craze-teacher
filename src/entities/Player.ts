@@ -15,7 +15,7 @@ export interface PlayerAfterimage {
 export class Player {
   public x = 90;
   public y = 0; // jump height above ground
-  public z = 205; // walkable depth lane
+  public z = 222; // walkable depth lane
   public vx = 0;
   public vy = 0;
   public vz = 0;
@@ -50,7 +50,7 @@ export class Player {
   public reset(): void {
     this.x = 90;
     this.y = 0;
-    this.z = 205;
+    this.z = 222;
     this.vx = 0;
     this.vy = 0;
     this.vz = 0;

@@ -127,12 +127,12 @@ export class BackgroundRenderer {
     }
     ctx.restore();
 
-    // Subtle ground-lane contrast tint so 2.5D characters pop sharply against the floor
-    const floorGrad = ctx.createLinearGradient(0, Z_MIN - 10, 0, LOGICAL_HEIGHT);
-    floorGrad.addColorStop(0, 'rgba(20, 12, 26, 0.16)');
-    floorGrad.addColorStop(1, 'rgba(18, 10, 24, 0.28)');
+    // Subtle soft ground-lane vignette starting cleanly at Z_MIN (zero hard seam!)
+    const floorGrad = ctx.createLinearGradient(0, Z_MIN, 0, LOGICAL_HEIGHT);
+    floorGrad.addColorStop(0, 'rgba(20, 12, 26, 0)');
+    floorGrad.addColorStop(1, 'rgba(18, 10, 24, 0.22)');
     ctx.fillStyle = floorGrad;
-    ctx.fillRect(0, Z_MIN - 10, LOGICAL_WIDTH, LOGICAL_HEIGHT - (Z_MIN - 10));
+    ctx.fillRect(0, Z_MIN, LOGICAL_WIDTH, LOGICAL_HEIGHT - Z_MIN);
 
     // Interactive world landmarks (glass door shatter visual, school gate victory glow, guard)
     ctx.save();
@@ -183,7 +183,19 @@ export class BackgroundRenderer {
     if (!img) return;
     ctx.save();
     ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(img, 0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+    // Crop top 68px of empty night sky so the red rubber running track aligns cleanly with Z_MIN=194!
+    const cropTop = Math.round(img.naturalHeight * 0.085);
+    ctx.drawImage(
+      img,
+      0,
+      cropTop,
+      img.naturalWidth,
+      img.naturalHeight - cropTop,
+      0,
+      0,
+      LOGICAL_WIDTH,
+      LOGICAL_HEIGHT,
+    );
 
     // Subtle pulsing floodlight glow beams synced to radio calisthenics beat!
     const pulse = 0.06 + 0.04 * Math.sin(time * 4.5);

@@ -655,6 +655,10 @@ export class GameEngine {
             const spr =
               bin.state === 'stuffed' ? this.sprites.trashBinStuffed : this.sprites.trashBinIntact;
             const wiggle = bin.state === 'stuffed' && Math.floor(this.time * 8) % 2 === 0 ? 1 : 0;
+            dctx.fillStyle = 'rgba(18, 10, 22, 0.38)';
+            dctx.beginPath();
+            dctx.ellipse(Math.round(bin.x), Math.round(bin.z), 15, 4.5, 0, 0, Math.PI * 2);
+            dctx.fill();
             dctx.drawImage(
               spr.canvas,
               Math.round(bin.x - spr.logicalAnchorX + wiggle),
@@ -680,6 +684,18 @@ export class GameEngine {
                 ? this.sprites.supplyBoxBroken
                 : this.sprites.supplyBoxIntact;
           const shake = prop.shakeTimer > 0 && Math.floor(this.time * 40) % 2 === 0 ? 2 : 0;
+          dctx.fillStyle = 'rgba(18, 10, 22, 0.36)';
+          dctx.beginPath();
+          dctx.ellipse(
+            Math.round(prop.x),
+            Math.round(prop.z),
+            prop.kind === 'waterCooler' ? 14 : 15,
+            4.5,
+            0,
+            0,
+            Math.PI * 2,
+          );
+          dctx.fill();
           dctx.drawImage(
             spr.canvas,
             Math.round(prop.x - spr.logicalAnchorX + shake),

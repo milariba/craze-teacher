@@ -80,21 +80,21 @@ export class StageManager {
     this.elapsedPlayTime = 0;
 
     this.props = [
-      { id: 'bin', kind: 'trashBin', x: 1585, z: 168, state: 'intact' },
-      { id: 'board', kind: 'bulletinBoard', x: 2045, z: 158, state: 'intact' },
-      { id: 'door', kind: 'glassDoor', x: HALLWAY_END_X - 12, z: 158, state: 'intact' },
-      { id: 'gate', kind: 'schoolGate', x: 3270, z: 158, state: 'intact', openProgress: 0 },
+      { id: 'bin', kind: 'trashBin', x: 1585, z: 198, state: 'intact' },
+      { id: 'board', kind: 'bulletinBoard', x: 2045, z: 194, state: 'intact' },
+      { id: 'door', kind: 'glassDoor', x: HALLWAY_END_X - 12, z: 194, state: 'intact' },
+      { id: 'gate', kind: 'schoolGate', x: 3270, z: 194, state: 'intact', openProgress: 0 },
     ];
 
-    // Destructible campus props that smash into Double Dragon style pickups!
+    // Destructible campus props firmly planted on the walkable floor lane (Z_MIN=194..Z_MAX=254)!
     this.destructibles = [
-      { id: 'd1', kind: 'supplyBox', x: 320, z: 174, hp: 2, maxHp: 2, drop: 'coffee', shakeTimer: 0, broken: false },
-      { id: 'd2', kind: 'waterCooler', x: 630, z: 168, hp: 2, maxHp: 2, drop: 'thermos', shakeTimer: 0, broken: false },
-      { id: 'd3', kind: 'supplyBox', x: 1050, z: 226, hp: 2, maxHp: 2, drop: 'chalk', shakeTimer: 0, broken: false },
-      { id: 'd4', kind: 'waterCooler', x: 1710, z: 172, hp: 2, maxHp: 2, drop: 'thermos', shakeTimer: 0, broken: false },
-      { id: 'd5', kind: 'supplyBox', x: 2260, z: 224, hp: 2, maxHp: 2, drop: 'coffee', shakeTimer: 0, broken: false },
-      { id: 'd6', kind: 'waterCooler', x: 2940, z: 176, hp: 2, maxHp: 2, drop: 'thermos', shakeTimer: 0, broken: false },
-      { id: 'd7', kind: 'supplyBox', x: 3120, z: 230, hp: 2, maxHp: 2, drop: 'chalk', shakeTimer: 0, broken: false },
+      { id: 'd1', kind: 'supplyBox', x: 320, z: 206, hp: 2, maxHp: 2, drop: 'coffee', shakeTimer: 0, broken: false },
+      { id: 'd2', kind: 'waterCooler', x: 630, z: 200, hp: 2, maxHp: 2, drop: 'thermos', shakeTimer: 0, broken: false },
+      { id: 'd3', kind: 'supplyBox', x: 1050, z: 236, hp: 2, maxHp: 2, drop: 'chalk', shakeTimer: 0, broken: false },
+      { id: 'd4', kind: 'waterCooler', x: 1710, z: 202, hp: 2, maxHp: 2, drop: 'thermos', shakeTimer: 0, broken: false },
+      { id: 'd5', kind: 'supplyBox', x: 2260, z: 236, hp: 2, maxHp: 2, drop: 'coffee', shakeTimer: 0, broken: false },
+      { id: 'd6', kind: 'waterCooler', x: 2940, z: 204, hp: 2, maxHp: 2, drop: 'thermos', shakeTimer: 0, broken: false },
+      { id: 'd7', kind: 'supplyBox', x: 3120, z: 240, hp: 2, maxHp: 2, drop: 'chalk', shakeTimer: 0, broken: false },
     ];
   }
 

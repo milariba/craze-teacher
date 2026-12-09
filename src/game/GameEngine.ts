@@ -772,20 +772,27 @@ export class GameEngine {
       const px = Math.round(p.x);
       const py = Math.round(p.z - p.y);
       if (p.kind === 'snackBox') {
-        dctx.fillStyle = '#e63946';
-        dctx.fillRect(px - 10, py - 9, 20, 16);
-        dctx.fillStyle = '#ffd166';
-        dctx.fillRect(px - 8, py - 7, 16, 12);
-        dctx.strokeStyle = '#1c121e';
-        dctx.strokeRect(px - 9.5, py - 8.5, 19, 15);
+        const icon = this.sprites.weaponIcons.snackBox;
+        dctx.save();
+        dctx.translate(px, py);
+        dctx.rotate(this.time * 13 * Math.sign(p.vx || 1));
+        dctx.imageSmoothingEnabled = true;
+        dctx.drawImage(icon.canvas, -12, -12, 24, 24);
+        dctx.restore();
+      } else if (p.kind === 'examFan') {
+        const icon = this.sprites.weaponIcons.examPapers;
+        dctx.save();
+        dctx.translate(px, py);
+        dctx.rotate(this.time * 16 * Math.sign(p.vx || 1));
+        dctx.imageSmoothingEnabled = true;
+        dctx.drawImage(icon.canvas, -10, -10, 20, 20);
+        dctx.restore();
       } else {
         dctx.fillStyle = p.reflected
           ? '#ffd166'
           : p.kind === 'chat'
             ? '#95ec69'
-            : p.kind === 'examFan'
-              ? '#e8f4ff'
-              : '#ffffff';
+            : '#ffffff';
         dctx.fillRect(px - 22, py - 8, 44, 14);
         dctx.strokeStyle = p.reflected ? '#e63946' : '#1c121e';
         dctx.lineWidth = 1;

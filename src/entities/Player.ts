@@ -28,6 +28,7 @@ export class Player {
 
   public state: PlayerState = 'idle';
   public stateTimer = 0;
+  public swingDuration = 0.28;
   public animTime = 0;
   public invulnTimer = 0;
   public flashTimer = 0;
@@ -292,7 +293,8 @@ export class Player {
       if (input.kickPressed && this.y === 0) {
         if (this.weapon === 'snackBox' || this.weapon === 'examPapers') {
           this.state = 'weaponSwing';
-          this.stateTimer = this.speedBuffTimer > 0 ? 0.22 : 0.28;
+          this.swingDuration = this.speedBuffTimer > 0 ? 0.22 : 0.28;
+          this.stateTimer = this.swingDuration;
           this.vx = this.facing * 20;
           this.vz = 0;
           this.activeHitbox = null;
@@ -391,7 +393,8 @@ export class Player {
   private performWeaponSwing(onSwing: (heavy: boolean, weapon: WeaponId) => void): void {
     const w = WEAPONS[this.weapon];
     this.state = 'weaponSwing';
-    this.stateTimer = this.weapon === 'giantPointer' ? 0.34 : 0.26;
+    this.swingDuration = this.weapon === 'giantPointer' ? 0.34 : 0.26;
+    this.stateTimer = this.swingDuration;
     this.vx = this.facing * 50;
     this.vz = 0;
     const dmg = 16 + w.damageBonus;
@@ -548,52 +551,78 @@ export class Player {
       ctx.drawImage(img, drawX, drawY, spr.logicalWidth, spr.logicalHeight);
     }
 
-    // Render equipped weapon prop in hand during swings / idle when giantPointer!
-    if (this.weapon !== 'fists' && (this.state === 'weaponSwing' || this.state === 'finisher' || this.weapon === 'giantPointer')) {
-      this.drawHeldWeapon(ctx);
+    // Render equipped Nano Banana 3 pixel weapon gripped cleanly in front hand
+    const showWeaponStates: PlayerState[] = ['idle', 'walk', 'weaponSwing', 'finisher'];
+    if (this.weapon !== 'fists' && showWeaponStates.includes(this.state)) {
+      this.drawHeldWeapon(ctx, sprites, pose, walkBob);
     }
   }
 
-  private drawHeldWeapon(ctx: CanvasRenderingContext2D): void {
+  private drawHeldWeapon(
+    ctx: CanvasRenderingContext2D,
+    sprites: SpriteBank,
+    pose: PlayerPose,
+    walkBob: number,
+  ): void {
     const dir = this.facing;
-    const handX = Math.round(this.x + dir * (this.state === 'weaponSwing' ? 16 : 6));
-    const handY = Math.round(this.z - this.y - 28);
+    const isSwinging = this.state === 'weaponSwing' || this.state === 'finisher';
+    const isWalking = pose === 'walk0' || pose === 'walk1' || pose === 'walk2' || pose === 'walk3';
+
+    // Exact hand-grip anchor coordinates aligned to Nano Banana 3 teacher.png (68x68, anchorY=65)
+    let handOffsetX = 11;
+    let handOffsetY = 40;
+    if (isSwinging) {
+      handOffsetX = 22;
+      handOffsetY = 42;
+    } else if (isWalking) {
+      handOffsetX = 11;
+      handOffsetY = 32;
+    }
+
+    const handX = Math.round(this.x + dir * handOffsetX);
+    const handY = Math.round(this.z - this.y - handOffsetY + walkBob);
+
+    const progress = isSwinging
+      ? Math.max(0, Math.min(1, 1 - this.stateTimer / Math.max(0.08, this.swingDuration)))
+      : 0;
+    // Snappy cubic ease-out for crisp arcade whip feel
+    const eased = 1 - Math.pow(1 - progress, 3);
+    const walkSway = isWalking ? Math.sin(this.animTime * 9) * 0.1 : 0;
+
+    const icon = sprites.weaponIcons[this.weapon];
+    ctx.save();
+    ctx.translate(handX, handY);
+    ctx.scale(dir, 1);
+    ctx.imageSmoothingEnabled = true;
 
     if (this.weapon === 'giantPointer') {
-      // MASSIVE oversized wooden pointer bat!
-      if (this.state === 'weaponSwing' || this.state === 'finisher') {
-        // Horizontal home-run smash!
-        const startX = dir === 1 ? handX - 4 : handX - 44;
-        ctx.fillStyle = '#5c3416';
-        ctx.fillRect(startX - 1, handY - 4, 50, 9);
-        ctx.fillStyle = '#d99a5b';
-        ctx.fillRect(startX, handY - 3, 48, 7);
-        ctx.fillStyle = '#ffe3a3';
-        ctx.fillRect(startX, handY - 3, 48, 2);
-      } else {
-        // Resting casually on shoulder just like in the video!
-        ctx.fillStyle = '#5c3416';
-        ctx.fillRect(Math.round(this.x - 16), handY - 12, 34, 7);
-        ctx.fillStyle = '#d99a5b';
-        ctx.fillRect(Math.round(this.x - 15), handY - 11, 32, 5);
-        ctx.fillStyle = '#ffe3a3';
-        ctx.fillRect(Math.round(this.x - 15), handY - 11, 32, 2);
-      }
-    } else if (this.weapon === 'snackBox') {
-      ctx.fillStyle = '#e63946';
-      ctx.fillRect(handX - 7, handY - 8, 15, 13);
-      ctx.fillStyle = '#ffd166';
-      ctx.fillRect(handX - 5, handY - 6, 11, 9);
+      // Nano Banana 3 wooden pointer is diagonal bottom-left (grip) -> top-right (gold tip)
+      const size = 44;
+      const angle = isSwinging
+        ? -1.1 + eased * 2.35 // overhead cock-back -> sweeping forward smash!
+        : isWalking
+          ? 0.25 + walkSway
+          : -0.14 + Math.sin(this.animTime * 3) * 0.04;
+      ctx.rotate(angle);
+      // Pivot right on the bottom-left wooden grip handle (0.20, 0.80)
+      ctx.drawImage(icon.canvas, -size * 0.2, -size * 0.8, size, size);
     } else if (this.weapon === 'examPapers') {
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(dir === 1 ? handX : handX - 18, handY - 3, 18, 5);
-      ctx.fillStyle = '#ced4da';
-      ctx.fillRect(dir === 1 ? handX : handX - 18, handY, 18, 2);
+      const size = 23;
+      const angle = isSwinging ? -0.95 + eased * 1.85 : isWalking ? 0.2 + walkSway : -0.1;
+      ctx.rotate(angle);
+      ctx.drawImage(icon.canvas, -size * 0.28, -size * 0.72, size, size);
+    } else if (this.weapon === 'snackBox') {
+      const size = 21;
+      const angle = isSwinging ? -0.7 + eased * 1.3 : walkSway * 0.7;
+      ctx.rotate(angle);
+      ctx.drawImage(icon.canvas, -size * 0.45, -size * 0.55, size, size);
     } else if (this.weapon === 'ductTape') {
-      ctx.fillStyle = '#ffd43b';
-      ctx.fillRect(handX - 4, handY - 4, 9, 8);
-      ctx.fillStyle = '#2b2030';
-      ctx.fillRect(handX - 2, handY - 2, 5, 4);
+      const size = 18;
+      const angle = isSwinging ? -0.6 + eased * 1.35 : walkSway * 0.6;
+      ctx.rotate(angle);
+      ctx.drawImage(icon.canvas, -size * 0.45, -size * 0.5, size, size);
     }
+
+    ctx.restore();
   }
 }
